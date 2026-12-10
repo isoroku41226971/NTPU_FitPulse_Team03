@@ -14,7 +14,3 @@ FP-
 
 - [ ] `npm test` passes locally (CI must also pass)
 - [ ] Test record updated in `docs/test-record.md` (tester is not the author)
-
-## AI assistance
-
-<!-- Which parts were written with AI tools (Copilot, ChatGPT/Codex, Claude...). The author has checked and can explain them. Write "None" if not used. -->
