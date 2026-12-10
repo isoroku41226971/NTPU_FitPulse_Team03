@@ -22,6 +22,8 @@
 .venue-card meter::-webkit-meter-optimum-value { background: var(--crowd-color); }
 .venue-card meter::-moz-meter-bar { background: var(--crowd-color); }
 @media (max-width: 600px) { .venue-grid { grid-template-columns: 1fr; } }
+.live-status { font-size: 14px; color: #4b5563; margin: 0 0 8px; }
+.live-status[data-state="live"] { color: #187238; font-weight: 700; }
 
 :root {
   color-scheme: light;

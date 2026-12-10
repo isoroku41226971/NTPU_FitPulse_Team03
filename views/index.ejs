@@ -4,7 +4,8 @@
   <p class="demo-label">Demo data · 虛構示範資料</p>
   <h1 id="dashboard-title">各場地人數看板</h1>
   <p class="lead">出門前，先看看哪裡還有空間。</p>
-  <p class="muted">免登入查看。顯示本次載入時的資料；重新整理可取得最新人數。</p>
+  <p class="muted">免登入查看。櫃台 check-in / check-out 後，人數會自動更新，不用重新整理。</p>
+  <p id="live-status" class="live-status" data-state="loading">○ 連線中…</p>
   <p class="crowd-legend">綠色：低於 60% · 黃色：60% 至未滿 90% · 紅色：90% 以上</p>
   <div class="venue-grid">
     <% for (const venue of venues) { %>
@@ -14,10 +15,12 @@
           <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
         </p>
         <meter min="0" max="<%= venue.capacity %>" value="<%= venue.current_count %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
-        <p class="crowd-status"><span aria-hidden="true">●</span> <%= venue.label %></p>
+        <p class="crowd-status"><span aria-hidden="true">●</span> <span class="crowd-label"><%= venue.label %></span></p>
       </article>
     <% } %>
   </div>
 </section>
+
+<script src="/js/dashboard.js" defer></script>
 
 <%- include('partials/footer') %>

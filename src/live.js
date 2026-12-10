@@ -1,0 +1,62 @@
+// Live dashboard updates (FP-23) with Server-Sent Events.
+// Browsers open GET /events (no login needed, the dashboard is public). Each new
+// connection first receives the current venue list; after that, every call to
+// notifyVenuesChanged() pushes the new list to all open connections.
+// Check-in and check-out call notifyVenuesChanged() after their transaction commits.
+const express = require('express');
+const { listVenues } = require('./venues');
+
+const HEARTBEAT_MS = 25000; // keeps idle connections from being closed by proxies
+const RETRY_MS = 2000; // the browser reconnects 2 s after a dropped connection
+
+const clients = new Set();
+let heartbeat = null;
+
+// One SSE message: the whole venue list, including crowd colour and label, so the
+// browser never has to repeat the colour thresholds from src/venues.js.
+function venuesMessage() {
+  return `data: ${JSON.stringify({ venues: listVenues() })}\n\n`;
+}
+
+function startHeartbeat() {
+  if (heartbeat) return;
+  heartbeat = setInterval(() => {
+    for (const res of clients) res.write(': heartbeat\n\n');
+  }, HEARTBEAT_MS);
+  heartbeat.unref(); // never keeps the process (or a test run) alive on its own
+}
+
+function stopHeartbeatIfIdle() {
+  if (clients.size === 0 && heartbeat) {
+    clearInterval(heartbeat);
+    heartbeat = null;
+  }
+}
+
+// Push the current headcounts to every open dashboard.
+function notifyVenuesChanged() {
+  if (clients.size === 0) return;
+  const message = venuesMessage();
+  for (const res of clients) res.write(message);
+}
+
+const router = express.Router();
+
+router.get('/events', (req, res) => {
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8',
+    'Cache-Control': 'no-cache',
+    Connection: 'keep-alive',
+  });
+  res.write(`retry: ${RETRY_MS}\n\n`);
+  res.write(venuesMessage());
+
+  clients.add(res);
+  startHeartbeat();
+  req.on('close', () => {
+    clients.delete(res);
+    stopHeartbeatIfIdle();
+  });
+});
+
+module.exports = { router, notifyVenuesChanged };
