@@ -56,6 +56,9 @@ src/
   app.js      Express setup and routes
   db.js       SQLite connection and schema
   users.js    demo accounts, password hashing and seed
+  venues.js   venue seed and the dashboard's venue list
+  visits.js   check-in (visits table + venues.current_count in one transaction)
+  staff.js    front-desk routes under /staff
   auth.js     login/logout sessions and the staff-only check
 views/        EJS pages (partials/ holds the shared header and footer)
 public/       static files (css/)
@@ -75,6 +78,13 @@ Integration: `venues.venue_id` is the stable key; `capacity` and `current_count`
 Future staff check-in/out work must update `current_count` in the same transaction as visits.
 Automatic SSE updates belong to FP-8; for FP-5, reload to retrieve updated counts.
 Run `node --test test/venues.test.js` for threshold, restart/persistence and seed tests.
+
+## Staff check-in (FP-19)
+
+Staff log in and open `/staff`, pick a student and a venue, and press Check-in. A check-in is
+refused when the venue is full (the student should join the waitlist) or when the student is
+already inside a venue. Each check-in inserts a `visits` row and adds 1 to
+`venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
 
 ## Demo account credentials
 

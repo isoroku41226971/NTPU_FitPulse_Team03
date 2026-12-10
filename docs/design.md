@@ -28,6 +28,7 @@ Agreed by the PO on 2026-12-10. Stories in Jira (key `FP`) refer to these rules 
 3. When a venue is at capacity, check-in is rejected with a message suggesting the waitlist.
 4. The capacity check runs inside a database transaction, so two staff taking the last place at the same time cannot both succeed.
 5. Crowd colour: green below 60 %, yellow 60–90 %, red 90 % and above.
+6. The headcount is stored in `venues.current_count`. Every check-in adds a row to `visits` and adds 1 to `current_count` in the same transaction (check-out fills `checked_out_at` and subtracts 1), so `current_count` always equals the number of visits with `checked_out_at IS NULL`. The database rejects a count above capacity; that error is reported as "venue full".
 
 ## Waitlist and fair use (Sprint 2)
 
