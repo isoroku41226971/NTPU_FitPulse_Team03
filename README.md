@@ -14,7 +14,7 @@ NTPU Software Engineering — Team 03 Scrum project. **All data in this app is f
 
 ## Links
 
-- Jira (space key `FP`): _to be added_
+- Jira (space key `FP`): https://100063isoroku.atlassian.net/jira/software/projects/FP/boards/35
 - [Product rules](docs/design.md)
 - [Working Agreement](docs/working-agreement.md)
 - [Definition of Done](docs/definition-of-done.md)
