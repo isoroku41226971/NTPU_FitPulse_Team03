@@ -63,7 +63,20 @@ test/         automated tests (node --test)
 docs/         product rules, working agreement, DoD, test record, Daily Scrum
 ```
 
-## Demo accounts
+## Venue dashboard (FP-5)
+
+The public home page reads occupancy from SQLite on every request. First startup seeds
+重訓室 (30), 羽球場 (24), 桌球室 (16), 排球場 (12), initially empty.
+Restarts only add missing venues and preserve existing counts and capacities.
+Crowd colours use exact occupancy: green <60%, yellow >=60% and <90%, red >=90%.
+Text labels accompany colours, and all information is labelled Demo data.
+
+Integration: `venues.venue_id` is the stable key; `capacity` and `current_count` are integers.
+Future staff check-in/out work must update `current_count` in the same transaction as visits.
+Automatic SSE updates belong to FP-8; for FP-5, reload to retrieve updated counts.
+Run `node --test test/venues.test.js` for threshold, restart/persistence and seed tests.
+
+## Demo account credentials
 
 All accounts are fictional and created automatically on first start (passwords are stored only as hashes).
 

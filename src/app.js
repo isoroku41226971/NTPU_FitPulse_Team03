@@ -3,9 +3,11 @@ const path = require('path');
 const express = require('express');
 const { db } = require('./db');
 const { seedDemoUsers } = require('./users');
+const { seedVenues, listVenues } = require('./venues');
 const { router: authRouter, loadUser, requireStaff } = require('./auth');
 
 seedDemoUsers();
+seedVenues();
 
 const app = express();
 
@@ -22,7 +24,7 @@ app.use(loadUser);
 app.use(authRouter);
 
 app.get('/', (req, res) => {
-  res.render('index', { title: 'NTPU FitPulse' });
+  res.render('index', { title: '各場地人數看板', venues: listVenues() });
 });
 
 // Staff-only area (FP-15). Everything mounted under /staff below this line is
