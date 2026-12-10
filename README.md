@@ -59,9 +59,10 @@ src/
   venues.js   venue seed and the dashboard's venue list
   visits.js   check-in (visits table + venues.current_count in one transaction)
   staff.js    front-desk routes under /staff
+  live.js     live dashboard updates (GET /events, Server-Sent Events)
   auth.js     login/logout sessions and the staff-only check
 views/        EJS pages (partials/ holds the shared header and footer)
-public/       static files (css/)
+public/       static files (css/, js/dashboard.js)
 test/         automated tests (node --test)
 docs/         product rules, working agreement, DoD, test record, Daily Scrum
 ```
@@ -76,7 +77,7 @@ Text labels accompany colours, and all information is labelled Demo data.
 
 Integration: `venues.venue_id` is the stable key; `capacity` and `current_count` are integers.
 Future staff check-in/out work must update `current_count` in the same transaction as visits.
-Automatic SSE updates belong to FP-8; for FP-5, reload to retrieve updated counts.
+Since FP-23 the dashboard updates itself (see below); reloading still works.
 Run `node --test test/venues.test.js` for threshold, restart/persistence and seed tests.
 
 ## Staff check-in (FP-19)
@@ -85,6 +86,15 @@ Staff log in and open `/staff`, pick a student and a venue, and press Check-in. 
 refused when the venue is full (the student should join the waitlist) or when the student is
 already inside a venue. Each check-in inserts a `visits` row and adds 1 to
 `venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
+
+## Live dashboard updates (FP-23)
+
+The home page opens `GET /events` (Server-Sent Events, no login needed). Each connection
+first receives the current venue list, then a new list whenever a check-in (or check-out)
+commits: call `notifyVenuesChanged()` from `src/live.js` after the transaction. The browser
+script `public/js/dashboard.js` updates the cards in place; the crowd colour and label come
+from the server, so the thresholds stay in `src/venues.js`. If the server restarts, the
+browser reconnects after 2 seconds and receives the current counts again.
 
 ## Demo account credentials
 

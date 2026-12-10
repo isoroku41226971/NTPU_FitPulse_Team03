@@ -6,6 +6,7 @@ const { seedDemoUsers } = require('./users');
 const { seedVenues, listVenues } = require('./venues');
 const { router: authRouter, loadUser, requireStaff } = require('./auth');
 const staffRouter = require('./staff');
+const { router: liveRouter } = require('./live');
 
 seedDemoUsers();
 seedVenues();
@@ -27,6 +28,9 @@ app.use(authRouter);
 app.get('/', (req, res) => {
   res.render('index', { title: '各場地人數看板', venues: listVenues() });
 });
+
+// Live dashboard updates (FP-23): GET /events, public like the dashboard.
+app.use(liveRouter);
 
 // Staff-only area (FP-15). Everything mounted under /staff below this line is
 // protected; the check-in and check-out stories add their routes here.

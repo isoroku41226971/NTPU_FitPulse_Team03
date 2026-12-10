@@ -2,6 +2,7 @@
 // The headcount is stored in venues.current_count; a check-in inserts a visit row
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
+const { notifyVenuesChanged } = require('./live');
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -78,7 +79,10 @@ const checkInTransaction = db.transaction((username, venueId) => {
 // `immediate` takes the write lock at the start, so two staff taking the last
 // place at the same time are handled one after the other.
 function checkIn(username, venueId) {
-  return checkInTransaction.immediate(username, venueId);
+  const result = checkInTransaction.immediate(username, venueId);
+  // After the commit: push the new headcount to open dashboards (FP-23).
+  if (result.visit) notifyVenuesChanged();
+  return result;
 }
 
 module.exports = { listStudents, listOpenVisits, getVisit, checkIn };
