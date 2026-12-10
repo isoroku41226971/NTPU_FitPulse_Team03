@@ -1,8 +1,11 @@
-// Express application setup. Feature routes (login, dashboard, check-in/out,
-// waitlist, ...) are added by their own Jira stories.
+// Express application setup. Each Jira story adds its own routes.
 const path = require('path');
 const express = require('express');
 const { db } = require('./db');
+const { seedDemoUsers } = require('./users');
+const { router: authRouter, loadUser, requireStaff } = require('./auth');
+
+seedDemoUsers();
 
 const app = express();
 
@@ -13,8 +16,21 @@ app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
 
+// Login state (FP-15): sets req.user and the `currentUser` template variable on
+// every request, then adds GET /login, POST /login and POST /logout.
+app.use(loadUser);
+app.use(authRouter);
+
 app.get('/', (req, res) => {
   res.render('index', { title: 'NTPU FitPulse' });
+});
+
+// Staff-only area (FP-15). Everything mounted under /staff below this line is
+// protected; the check-in and check-out stories add their routes here.
+app.use('/staff', requireStaff);
+
+app.get('/staff', (req, res) => {
+  res.render('staff/index', { title: '櫃台專區' });
 });
 
 // Quick check that the server and database are up.

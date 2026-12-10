@@ -1,0 +1,27 @@
+<%- include('partials/header') %>
+
+<h1>登入</h1>
+<p class="lead">櫃台人員登入後可以幫學生 check-in / check-out；學生登入後可以加入候補。查看各場地人數不需要登入。</p>
+
+<% if (error) { %>
+  <div class="notice notice-error" role="alert"><%= error %></div>
+<% } %>
+
+<form class="report-form" method="post" action="/login">
+  <input type="hidden" name="next" value="<%= next %>">
+  <div class="field">
+    <label for="username">帳號</label>
+    <input type="text" id="username" name="username" value="<%= username %>" autocomplete="username" autofocus>
+  </div>
+  <div class="field">
+    <label for="password">密碼</label>
+    <input type="password" id="password" name="password" autocomplete="current-password">
+  </div>
+  <div>
+    <button type="submit" class="btn">登入</button>
+  </div>
+</form>
+
+<p class="muted">示範帳號（虛構資料）列在專案 README。</p>
+
+<%- include('partials/footer') %>

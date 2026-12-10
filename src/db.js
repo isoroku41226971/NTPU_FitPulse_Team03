@@ -1,7 +1,7 @@
-// SQLite connection.
+// SQLite connection and schema.
 // The database is a single file (data/fitpulse.db by default), so data
 // survives page refreshes and application restarts.
-// Tables are added by the stories that need them (venues, visits, waitlist, ...).
+// Each story adds the tables it needs here.
 const fs = require('fs');
 const path = require('path');
 const Database = require('better-sqlite3');
@@ -15,5 +15,17 @@ if (DB_PATH !== ':memory:') {
 const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+
+// Demo accounts (FP-15). Passwords are stored only as scrypt hashes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    user_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE,
+    display_name  TEXT    NOT NULL,
+    role          TEXT    NOT NULL CHECK (role IN ('student', 'staff')),
+    password_hash TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+`);
 
 module.exports = { db, DB_PATH };
