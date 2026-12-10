@@ -28,4 +28,15 @@ db.exec(`
   );
 `);
 
+// Persist occupancy; constraints also protect future check-in/out writes.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS venues (
+    venue_id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    capacity INTEGER NOT NULL CHECK (typeof(capacity) = 'integer' AND capacity > 0),
+    current_count INTEGER NOT NULL DEFAULT 0
+      CHECK (typeof(current_count) = 'integer' AND current_count BETWEEN 0 AND capacity)
+  );
+`);
+
 module.exports = { db, DB_PATH };
