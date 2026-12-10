@@ -39,4 +39,22 @@ db.exec(`
   );
 `);
 
+// Visits (FP-19): one row per check-in. A visit with checked_out_at IS NULL means
+// the student is inside. The headcount itself is stored in venues.current_count and
+// is changed in the same transaction as the visit row, so the two always agree.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS visits (
+    visit_id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id        INTEGER NOT NULL REFERENCES users(user_id),
+    venue_id       INTEGER NOT NULL REFERENCES venues(venue_id),
+    checked_in_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    checked_out_at TEXT,
+    created_at     TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+  -- A student can be inside only one venue at a time (design rule 2).
+  CREATE UNIQUE INDEX IF NOT EXISTS visits_one_open_per_user
+    ON visits (user_id) WHERE checked_out_at IS NULL;
+  CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
+`);
+
 module.exports = { db, DB_PATH };

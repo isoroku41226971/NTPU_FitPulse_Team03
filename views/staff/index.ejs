@@ -2,6 +2,64 @@
 
 <h1>櫃台專區</h1>
 <p class="lead">登入者：<%= currentUser.name %>（<%= currentUser.username %>）</p>
-<p class="muted">check-in / check-out 功能由 FP-19、FP-21 加入這個頁面。</p>
+
+<% if (message) { %>
+  <div class="notice notice-success" role="status"><%= message %></div>
+<% } %>
+<% if (error) { %>
+  <div class="notice notice-error" role="alert"><%= error %></div>
+<% } %>
+
+<h2>Check-in</h2>
+<form class="report-form" method="post" action="/staff/check-in">
+  <div class="field">
+    <label for="username">學生</label>
+    <select id="username" name="username" required>
+      <option value="">請選擇學生</option>
+      <% for (const student of students) { %>
+        <option value="<%= student.username %>" <%= values.username === student.username ? 'selected' : '' %>><%= student.display_name %>（<%= student.username %>）</option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="venue_id">場地</label>
+    <select id="venue_id" name="venue_id" required>
+      <option value="">請選擇場地</option>
+      <% for (const venue of venues) { %>
+        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %>（<%= venue.current_count %> / <%= venue.capacity %> 人<%= venue.current_count >= venue.capacity ? '，已滿' : '' %>）</option>
+      <% } %>
+    </select>
+  </div>
+  <div>
+    <button type="submit" class="btn">Check-in</button>
+  </div>
+</form>
+
+<h2>目前場內（<%= openVisits.length %> 人）</h2>
+<% if (openVisits.length === 0) { %>
+  <p class="muted">目前沒有人在場內。</p>
+<% } else { %>
+  <div class="report-table-wrapper" role="region" aria-label="目前場內名單" tabindex="0">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th scope="col">學生</th>
+          <th scope="col">場地</th>
+          <th scope="col">Check-in 時間</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const visit of openVisits) { %>
+          <tr data-visit-id="<%= visit.visit_id %>">
+            <td><%= visit.display_name %>（<%= visit.username %>）</td>
+            <td><%= visit.venue_name %></td>
+            <td><%= visit.checked_in_at %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+<p class="muted">Check-out 功能由 FP-21 加入這個頁面。本系統所有資料皆為虛構的示範資料。</p>
 
 <%- include('../partials/footer') %>

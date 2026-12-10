@@ -5,6 +5,7 @@ const { db } = require('./db');
 const { seedDemoUsers } = require('./users');
 const { seedVenues, listVenues } = require('./venues');
 const { router: authRouter, loadUser, requireStaff } = require('./auth');
+const staffRouter = require('./staff');
 
 seedDemoUsers();
 seedVenues();
@@ -31,9 +32,8 @@ app.get('/', (req, res) => {
 // protected; the check-in and check-out stories add their routes here.
 app.use('/staff', requireStaff);
 
-app.get('/staff', (req, res) => {
-  res.render('staff/index', { title: '櫃台專區' });
-});
+// Front-desk page and check-in (FP-19).
+app.use('/staff', staffRouter);
 
 // Quick check that the server and database are up.
 app.get('/health', (req, res) => {

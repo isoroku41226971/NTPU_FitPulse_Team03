@@ -1,0 +1,84 @@
+// Visits (FP-19): staff check-in. Check-out (FP-21) is added by its own story.
+// The headcount is stored in venues.current_count; a check-in inserts a visit row
+// and adds 1 to that count inside one transaction, so both change or neither does.
+const { db } = require('./db');
+
+// Students that staff can check in, for the front-desk form.
+function listStudents() {
+  return db
+    .prepare("SELECT user_id, username, display_name FROM users WHERE role = 'student' ORDER BY username")
+    .all();
+}
+
+// Everyone who is inside a venue right now (checked_out_at IS NULL), newest first.
+function listOpenVisits() {
+  return db
+    .prepare(`
+      SELECT v.visit_id, v.user_id, v.venue_id, v.checked_in_at,
+             u.username, u.display_name, n.name AS venue_name
+      FROM visits v
+      JOIN users u ON u.user_id = v.user_id
+      JOIN venues n ON n.venue_id = v.venue_id
+      WHERE v.checked_out_at IS NULL
+      ORDER BY v.visit_id DESC
+    `)
+    .all();
+}
+
+// One visit with the student's and the venue's names, or undefined.
+function getVisit(visitId) {
+  return db
+    .prepare(`
+      SELECT v.visit_id, v.user_id, v.venue_id, v.checked_in_at, v.checked_out_at,
+             u.username, u.display_name, n.name AS venue_name
+      FROM visits v
+      JOIN users u ON u.user_id = v.user_id
+      JOIN venues n ON n.venue_id = v.venue_id
+      WHERE v.visit_id = ?
+    `)
+    .get(visitId);
+}
+
+// Runs as one write transaction. Throwing inside it rolls everything back, so a
+// rejected check-in never leaves a visit row or a changed count behind.
+const checkInTransaction = db.transaction((username, venueId) => {
+  const user = db
+    .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')
+    .get(username);
+  if (!user || user.role !== 'student') return { error: 'unknown-student' };
+
+  const venue = db
+    .prepare('SELECT venue_id, name, capacity, current_count FROM venues WHERE venue_id = ?')
+    .get(venueId);
+  if (!venue) return { error: 'unknown-venue' };
+
+  // Design rule 2: a student can be inside only one venue at a time.
+  const open = db
+    .prepare(`
+      SELECT n.name AS venue_name FROM visits v JOIN venues n ON n.venue_id = v.venue_id
+      WHERE v.user_id = ? AND v.checked_out_at IS NULL
+    `)
+    .get(user.user_id);
+  if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
+
+  // Design rules 3 and 4: the venues table has CHECK (current_count <= capacity),
+  // so the database itself refuses the +1 when the venue is full.
+  try {
+    db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
+  } catch (err) {
+    if (err.code === 'SQLITE_CONSTRAINT_CHECK') return { error: 'full', user, venue };
+    throw err;
+  }
+  const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
+  return { visit: getVisit(info.lastInsertRowid) };
+});
+
+// Check a student in to a venue. Returns { visit } on success, or { error } with
+// 'unknown-student', 'unknown-venue', 'already-inside' or 'full'. Nothing is saved on error.
+// `immediate` takes the write lock at the start, so two staff taking the last
+// place at the same time are handled one after the other.
+function checkIn(username, venueId) {
+  return checkInTransaction.immediate(username, venueId);
+}
+
+module.exports = { listStudents, listOpenVisits, getVisit, checkIn };
