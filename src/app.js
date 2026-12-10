@@ -6,6 +6,7 @@ const { seedDemoUsers } = require('./users');
 const { seedVenues, listVenues } = require('./venues');
 const { router: authRouter, loadUser, requireStaff } = require('./auth');
 const staffRouter = require('./staff');
+const { studentReports } = require('./reports');
 const { router: liveRouter } = require('./live');
 
 seedDemoUsers();
@@ -24,6 +25,7 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 // every request, then adds GET /login, POST /login and POST /logout.
 app.use(loadUser);
 app.use(authRouter);
+app.use('/reports', studentReports);
 
 app.get('/', (req, res) => {
   res.render('index', { title: '各場地人數看板', venues: listVenues() });

@@ -25,6 +25,15 @@
 .live-status { font-size: 14px; color: #4b5563; margin: 0 0 8px; }
 .live-status[data-state="live"] { color: #187238; font-weight: 700; }
 
+.operations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.operations-grid .report-form { min-width: 0; }
+.operations-grid h3 { margin: 0; }
+.venue-announcement, .venue-report-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+
 :root {
   color-scheme: light;
 

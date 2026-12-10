@@ -63,4 +63,30 @@ if (!db.pragma('table_info(venues)').some(column => column.name === 'availabilit
     CHECK (availability IN ('開放中', '課程使用中', '維護中'))`);
 }
 
+db.transaction(() => {
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity')) {
+    db.exec(`ALTER TABLE venues ADD COLUMN temporary_capacity INTEGER
+      CHECK (temporary_capacity IS NULL OR
+        (typeof(temporary_capacity) = 'integer' AND temporary_capacity BETWEEN 1 AND capacity))`);
+  }
+}).immediate();
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS venue_announcements (
+    venue_id INTEGER PRIMARY KEY REFERENCES venues(venue_id),
+    message TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    published_by INTEGER NOT NULL REFERENCES users(user_id)
+  );
+  CREATE TABLE IF NOT EXISTS venue_reports (
+    report_id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    category TEXT NOT NULL CHECK (category IN ('器材故障', '環境問題', '其他')),
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TEXT
+  );
+`);
+
 module.exports = { db, DB_PATH };

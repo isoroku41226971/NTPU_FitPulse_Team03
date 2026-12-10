@@ -2,11 +2,14 @@
 // check (FP-15) in front of this router, so every route here needs a staff login.
 // Check-out (FP-21) adds its route to this router.
 const express = require('express');
-const { listVenues, availabilityOptions, setAvailability } = require('./venues');
+const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity } = require('./venues');
+const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn } = require('./visits');
+const { staffReports, pendingReportCount } = require('./reports');
 
 const router = express.Router();
+router.use('/reports', staffReports);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.
 function parseId(value) {
@@ -22,6 +25,7 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
     availabilityOptions,
     students: listStudents(),
     openVisits: listOpenVisits(),
+    reportCount: pendingReportCount(),
     message,
     error,
     values,
@@ -48,6 +52,47 @@ router.post('/venues/:id/availability', (req, res) => {
   if (!setAvailability(id, value)) return renderDesk(res, { status: 404, error: '找不到這個場地' });
   notifyVenuesChanged();
   res.redirect(303, '/staff#availability');
+});
+
+router.post('/venues/:id/capacity', (req, res) => {
+  const id = parseId(req.params.id);
+  const raw = req.body?.temporary_capacity;
+  const limit = raw === '' ? null : parseId(raw);
+  if (!id || limit === undefined || !setTemporaryCapacity(id, limit)) {
+    return renderDesk(res, { status: 400, error: '臨時容量須為 1 到原容量之間的整數。留空可恢復原容量。' });
+  }
+  notifyVenuesChanged();
+  res.redirect(303, '/staff#capacity');
+});
+
+function parseTaipeiExpiry(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
+  const time = Date.parse(value + ':00+08:00');
+  if (!Number.isFinite(time) || new Date(time + 8 * 3600000).toISOString().slice(0, 16) !== value) return null;
+  return time;
+}
+
+router.post('/venues/:id/announcement', (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
+    return renderDesk(res, { status: 404, error: '找不到這個場地' });
+  }
+  if (req.body?.action === 'remove') {
+    db.prepare('DELETE FROM venue_announcements WHERE venue_id = ?').run(id);
+  } else {
+    const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+    const expiresAt = parseTaipeiExpiry(req.body?.expires_at);
+    if (!message || message.length > 240 || !expiresAt || expiresAt <= Date.now()) {
+      return renderDesk(res, { status: 400, error: '請輸入 1–240 字的公告與未來的到期時間（台灣時間）' });
+    }
+    db.prepare(`
+      INSERT INTO venue_announcements (venue_id, message, expires_at, published_by)
+      VALUES (?, ?, ?, ?) ON CONFLICT(venue_id) DO UPDATE SET
+        message = excluded.message, expires_at = excluded.expires_at, published_by = excluded.published_by
+    `).run(id, message, expiresAt, req.user.userId);
+  }
+  notifyVenuesChanged();
+  res.redirect(303, '/staff#announcements');
 });
 
 router.post('/check-in', (req, res) => {
@@ -77,7 +122,7 @@ router.post('/check-in', (req, res) => {
   if (result.error === 'full') {
     return renderDesk(res, {
       status: 409,
-      error: `${result.venue.name}已滿，可加入候補（${result.venue.capacity} / ${result.venue.capacity} 人）`,
+      error: `${result.venue.name}已滿，可加入候補（${result.venue.current_count} / ${result.venue.capacity} 人）`,
       values,
     });
   }
