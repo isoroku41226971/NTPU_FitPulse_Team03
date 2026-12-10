@@ -18,6 +18,7 @@
   <p class="demo-label">Demo data · 虛構示範資料</p>
   <h1 id="dashboard-title">各場地人數看板</h1>
   <p class="lead">出門前，先看看哪裡還有空間。</p>
+  <%- include('partials/chongyue-hours') %>
   <p class="muted">免登入查看。櫃台 check-in / check-out 後，人數會自動更新，不用重新整理。</p>
   <p id="live-status" class="live-status" data-state="loading">○ 連線中…</p>
   <p id="last-sync" hidden>最後同步 <time></time> <span id="stale-data" hidden>（資料可能已過期）</span></p>
@@ -33,6 +34,7 @@
     <% for (const venue of venues) { %>
       <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+        <% if (venue.venue_id === 2) { %><a href="#chongyue-hours">查看崇越館開放時段</a><% } %>
         <p class="venue-admission"><%= venue.admission %></p>
         <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
         <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
