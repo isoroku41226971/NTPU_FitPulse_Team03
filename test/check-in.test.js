@@ -136,8 +136,7 @@ test('a full venue rejects check-in with a "full" message and saves nothing', as
   const response = await postCheckIn({ username: 'student01', venue_id: VENUE.volleyball });
   assert.equal(response.status, 409);
   const html = await response.text();
-  assert.ok(html.includes('排球場已滿'));
-  assert.ok(html.includes('候補'));
+  assert.ok(html.includes('排球場已滿，可加入候補'));
   assert.equal(visitCount(), before);
   assert.equal(venue(VENUE.volleyball).current_count, 12);
   assertCountsMatchVisits();
@@ -179,8 +178,8 @@ test('missing or unknown student or venue is rejected and saves nothing', async 
     [{ venue_id: VENUE.weights }, '請選擇學生和場地'],
     [{ username: 'student01', venue_id: 'abc' }, '請選擇學生和場地'],
     [{ username: 'student01', venue_id: '99' }, '找不到這個場地'],
-    [{ username: 'nobody', venue_id: VENUE.weights }, '找不到這位學生'],
-    [{ username: 'staff02', venue_id: VENUE.weights }, '找不到這位學生'],
+    [{ username: 'nobody', venue_id: VENUE.weights }, '查無此學生帳號'],
+    [{ username: 'staff02', venue_id: VENUE.weights }, '查無此學生帳號'],
   ];
   for (const [fields, message] of attempts) {
     const response = await postCheckIn(fields);

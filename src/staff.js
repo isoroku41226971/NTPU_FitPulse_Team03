@@ -46,7 +46,7 @@ router.post('/check-in', (req, res) => {
   }
   const result = checkIn(username, venueId);
   if (result.error === 'unknown-student') {
-    return renderDesk(res, { status: 400, error: '找不到這位學生', values });
+    return renderDesk(res, { status: 400, error: '查無此學生帳號', values });
   }
   if (result.error === 'unknown-venue') {
     return renderDesk(res, { status: 400, error: '找不到這個場地', values });
@@ -61,7 +61,7 @@ router.post('/check-in', (req, res) => {
   if (result.error === 'full') {
     return renderDesk(res, {
       status: 409,
-      error: `${result.venue.name}已滿（${result.venue.capacity} / ${result.venue.capacity} 人），無法 check-in。請學生改為加入候補。`,
+      error: `${result.venue.name}已滿，可加入候補（${result.venue.capacity} / ${result.venue.capacity} 人）`,
       values,
     });
   }
