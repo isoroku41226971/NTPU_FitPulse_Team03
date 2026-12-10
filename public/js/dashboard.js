@@ -28,6 +28,7 @@
     meter.textContent = venue.current_count + ' / ' + venue.capacity;
 
     card.querySelector('.crowd-label').textContent = venue.label;
+    card.querySelector('.venue-admission').textContent = venue.admission;
   }
 
   // EventSource reconnects by itself (the server asks for a 2 s retry); on every

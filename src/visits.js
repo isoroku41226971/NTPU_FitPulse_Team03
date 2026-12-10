@@ -49,9 +49,10 @@ const checkInTransaction = db.transaction((username, venueId) => {
   if (!user || user.role !== 'student') return { error: 'unknown-student' };
 
   const venue = db
-    .prepare('SELECT venue_id, name, capacity, current_count FROM venues WHERE venue_id = ?')
+    .prepare('SELECT venue_id, name, capacity, current_count, availability FROM venues WHERE venue_id = ?')
     .get(venueId);
   if (!venue) return { error: 'unknown-venue' };
+  if (venue.availability !== '開放中') return { error: 'closed', venue };
 
   // Design rule 2: a student can be inside only one venue at a time.
   const open = db

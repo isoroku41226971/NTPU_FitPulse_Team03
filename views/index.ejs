@@ -11,6 +11,7 @@
     <% for (const venue of venues) { %>
       <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+        <p class="venue-admission"><%= venue.admission %></p>
         <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">
           <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
         </p>
