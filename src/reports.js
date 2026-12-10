@@ -19,8 +19,49 @@ function renderReportForm(res, { status = 200, submitted = false, error = null, 
 }
 
 studentReports.get('/', (req, res) => renderReportForm(res, { submitted: req.query.submitted === '1' }));
-studentReports.post('/', (req, res) => {
-  const { venue_id, category, message } = req.body || {};
+const maxPhotoBytes = 2 * 1024 * 1024;
+const multipart = express.raw({ type: 'multipart/form-data', limit: maxPhotoBytes + 32 * 1024 });
+const pngHeader = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function storeReport(venueId, userId, category, content, photo) {
+  const result = db.prepare('INSERT INTO venue_reports (venue_id, user_id, category, message) VALUES (?, ?, ?, ?)')
+    .run(venueId, userId, category, content);
+  if (photo) {
+    db.prepare('INSERT INTO venue_report_photos (report_id, content_type, contents) VALUES (?, ?, ?)')
+      .run(result.lastInsertRowid, photo.type, photo.contents);
+  }
+}
+const insertReport = db.transaction(storeReport);
+
+studentReports.post('/', multipart, async (req, res) => {
+  let values = req.body || {};
+  let photo;
+  if (req.is('multipart/form-data')) {
+    let form;
+    try {
+      form = await new Response(req.body, { headers: { 'Content-Type': req.get('Content-Type') } }).formData();
+    } catch {
+      return renderReportForm(res, { status: 400, error: '無法讀取回報表單，請重新選擇照片後再送出。' });
+    }
+    values = Object.fromEntries(form);
+    const hasMultipleFiles = form.getAll('photo').length > 1;
+    const file = form.get('photo');
+    if (hasMultipleFiles || (file !== null && typeof file === 'string') || file?.size > maxPhotoBytes) {
+      return renderReportForm(res, { status: 400, error: '請上傳一張不超過 2 MB 的 JPG 或 PNG 照片。' });
+    }
+    if (file?.name || file?.size) {
+      const contents = Buffer.from(await file.arrayBuffer());
+      if (contents.length > 24 && contents.subarray(0, 8).equals(pngHeader) && contents.toString('ascii', 12, 16) === 'IHDR') {
+        photo = { type: 'image/png', contents };
+      } else if (contents.length > 4 && contents.subarray(0, 3).equals(Buffer.from([255, 216, 255])) &&
+        contents.subarray(-2).equals(Buffer.from([255, 217]))) {
+        photo = { type: 'image/jpeg', contents };
+      } else {
+        return renderReportForm(res, { status: 400, error: '請選擇有效的 JPG 或 PNG 照片。' });
+      }
+    }
+  }
+  const { venue_id, category, message } = values;
   const venueId = typeof venue_id === 'string' && /^[1-9]\d*$/.test(venue_id) ? Number(venue_id) : NaN;
   const content = typeof message === 'string' ? message.trim() : '';
   const venueExists = Number.isSafeInteger(venueId) && db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(venueId);
@@ -31,13 +72,16 @@ studentReports.post('/', (req, res) => {
       values: { venueId, category, message: content.slice(0, 400) }
     });
   }
-  db.prepare('INSERT INTO venue_reports (venue_id, user_id, category, message) VALUES (?, ?, ?, ?)')
-    .run(venueId, req.user.userId, category, content);
+  insertReport(venueId, req.user.userId, category, content, photo);
   res.redirect(303, '/reports?submitted=1');
+});
+studentReports.use((error, req, res, next) => {
+  if (error.type !== 'entity.too.large') return next(error);
+  renderReportForm(res, { status: 413, error: '照片太大，請改用不超過 2 MB 的 JPG 或 PNG。' });
 });
 
 function pendingReportCount() {
-  return db.prepare('SELECT COUNT(*) AS count FROM venue_reports WHERE resolved_at IS NULL').get().count;
+  return db.prepare('SELECT COUNT(*) AS count FROM venue_reports WHERE resolved_at IS NULL AND merged_into IS NULL').get().count;
 }
 
 staffReports.get('/pending-count', (req, res) => {
@@ -46,22 +90,53 @@ staffReports.get('/pending-count', (req, res) => {
 
 staffReports.get('/', (req, res) => {
   const reports = db.prepare(`
-    SELECT r.report_id, r.category, r.message, r.created_at, r.resolved_at,
-           v.name AS venue_name, u.display_name
+    SELECT r.report_id, r.venue_id, r.category, r.message, r.created_at, r.resolved_at,
+           r.merged_into, v.name AS venue_name, u.display_name,
+           EXISTS (SELECT 1 FROM venue_report_photos p WHERE p.report_id = r.report_id) AS has_photo
     FROM venue_reports r
     JOIN venues v ON v.venue_id = r.venue_id
     JOIN users u ON u.user_id = r.user_id
     ORDER BY r.resolved_at IS NOT NULL, r.report_id DESC
   `).all();
-  res.render('staff/reports', { title: '場地問題回報', reports });
+  res.set('Cache-Control', 'no-store').render('staff/reports', { title: '場地問題回報', reports });
+});
+
+function reportId(value) {
+  const id = Number(value);
+  return typeof value === 'string' && /^[1-9]\d*$/.test(value) && Number.isSafeInteger(id) ? id : null;
+}
+
+staffReports.get('/:id/photo', (req, res) => {
+  const photo = db.prepare('SELECT content_type, contents FROM venue_report_photos WHERE report_id = ?')
+    .get(reportId(req.params.id));
+  if (!photo) return res.sendStatus(404);
+  res.set({ 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' })
+    .type(photo.content_type).send(photo.contents);
+});
+
+const mergeReports = db.transaction((sourceId, targetId) => {
+  const find = db.prepare('SELECT * FROM venue_reports WHERE report_id = ? AND resolved_at IS NULL AND merged_into IS NULL');
+  const source = find.get(sourceId);
+  const target = find.get(targetId);
+  if (!source || !target || sourceId === targetId ||
+      source.venue_id !== target.venue_id || source.category !== target.category) return false;
+  db.prepare('UPDATE venue_reports SET merged_into = ? WHERE report_id = ? OR merged_into = ?')
+    .run(targetId, sourceId, sourceId);
+  return true;
+});
+
+staffReports.post('/:id/merge', (req, res) => {
+  if (!mergeReports.immediate(reportId(req.params.id), reportId(req.body?.target_id))) {
+    return res.status(409).send('只能合併同一場地與分類下、尚未處理的兩筆回報。');
+  }
+  res.redirect(303, '/staff/reports');
 });
 
 staffReports.post('/:id/resolve', (req, res) => {
-  const id = Number(req.params.id);
-  if (!/^[1-9]\d*$/.test(req.params.id) || !Number.isSafeInteger(id)) return res.sendStatus(404);
-  const report = db.prepare('SELECT 1 FROM venue_reports WHERE report_id = ?').get(id);
+  const id = reportId(req.params.id);
+  const report = db.prepare('SELECT 1 FROM venue_reports WHERE report_id = ? AND merged_into IS NULL').get(id);
   if (!report) return res.sendStatus(404);
-  db.prepare('UPDATE venue_reports SET resolved_at = CURRENT_TIMESTAMP WHERE report_id = ? AND resolved_at IS NULL').run(id);
+  db.prepare('UPDATE venue_reports SET resolved_at = CURRENT_TIMESTAMP WHERE (report_id = ? OR merged_into = ?) AND resolved_at IS NULL').run(id, id);
   res.redirect(303, '/staff/reports');
 });
 

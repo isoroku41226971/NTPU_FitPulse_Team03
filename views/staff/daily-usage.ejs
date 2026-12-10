@@ -1,0 +1,23 @@
+<%- include('../partials/header') %>
+<h1>場地使用日報</h1>
+<p><a href="/staff">返回櫃台專區</a></p>
+<form method="get" action="/staff/daily-usage">
+  <label for="usage-date">日期</label>
+  <input id="usage-date" type="date" name="date" value="<%= date %>" max="<%= today %>" required>
+  <button class="btn" type="submit">查看</button>
+</form>
+<% if (error) { %>
+  <p role="alert" class="notice notice-error"><%= error %></p>
+<% } else { %>
+  <p>日期以伺服器的場館時區為準。暫停入場時間依開始記錄後的課程使用與維護狀態統計。</p>
+  <table class="report-table">
+    <caption><%= date %> 場地使用統計</caption>
+    <thead><tr><th scope="col">場地</th><th scope="col">進場人次</th><th scope="col">最高同時在場人數</th><th scope="col">暫停入場總時間</th></tr></thead>
+    <tbody>
+      <% for (const venue of venues) { %>
+        <tr><th scope="row"><%= venue.name %></th><td><%= venue.total %></td><td><%= venue.peak %></td><td><%= Math.floor(venue.closed_seconds / 60) %> 分</td></tr>
+      <% } %>
+    </tbody>
+  </table>
+<% } %>
+<%- include('../partials/footer') %>

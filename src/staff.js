@@ -7,9 +7,14 @@ const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
+const { parseTaipeiMinute } = require('./taipei-time');
+const { router: dailyUsage } = require('./daily-usage');
+const { staffBulletins } = require('./bulletins');
 
 const router = express.Router();
 router.use('/reports', staffReports);
+router.use('/daily-usage', dailyUsage);
+router.use('/bulletins', staffBulletins);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.
 function parseId(value) {
@@ -65,13 +70,6 @@ router.post('/venues/:id/capacity', (req, res) => {
   res.redirect(303, '/staff#capacity');
 });
 
-function parseTaipeiExpiry(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return null;
-  const time = Date.parse(value + ':00+08:00');
-  if (!Number.isFinite(time) || new Date(time + 8 * 3600000).toISOString().slice(0, 16) !== value) return null;
-  return time;
-}
-
 router.post('/venues/:id/announcement', (req, res) => {
   const id = parseId(req.params.id);
   if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
@@ -81,7 +79,7 @@ router.post('/venues/:id/announcement', (req, res) => {
     db.prepare('DELETE FROM venue_announcements WHERE venue_id = ?').run(id);
   } else {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
-    const expiresAt = parseTaipeiExpiry(req.body?.expires_at);
+    const expiresAt = parseTaipeiMinute(req.body?.expires_at);
     if (!message || message.length > 240 || !expiresAt || expiresAt <= Date.now()) {
       return renderDesk(res, { status: 400, error: '請輸入 1–240 字的公告與未來的到期時間（台灣時間）' });
     }

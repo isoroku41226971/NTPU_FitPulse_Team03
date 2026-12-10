@@ -1,4 +1,5 @@
 const { db } = require('./db');
+const { displayTaipeiMinute } = require('./taipei-time');
 
 function seedVenues() {
   const insert = db.prepare(`
@@ -15,7 +16,10 @@ function seedVenues() {
 const availabilityOptions = ['開放中', '課程使用中', '維護中'];
 
 function setAvailability(id, value) {
-  return db.prepare('UPDATE venues SET availability = ? WHERE venue_id = ?').run(value, id).changes;
+  return db.prepare(`
+    UPDATE venues SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
+      availability = ? WHERE venue_id = ?
+  `).run(value, Date.now(), value, id).changes;
 }
 
 function setTemporaryCapacity(id, limit) {
@@ -29,7 +33,7 @@ function listVenues() {
   return db.prepare(`
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
-           v.current_count, v.availability, v.temporary_capacity,
+           v.current_count, v.availability, v.temporary_capacity, v.availability_changed_at,
            a.message AS announcement, a.expires_at AS announcement_expires_at
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
@@ -45,7 +49,9 @@ function listVenues() {
     const label = venue.current_count >= venue.capacity
       ? '已達容量上限'
       : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
-    return { ...venue, canEnter, admission, crowd, label };
+    const changedAt = venue.availability_changed_at;
+    return { ...venue, canEnter, admission, crowd, label,
+      availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };
   });
 }
 

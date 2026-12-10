@@ -1,0 +1,55 @@
+<%- include('../partials/header') %>
+<h1>首頁跑馬燈</h1>
+<p><a href="/staff">返回櫃台專區</a></p>
+<p>可能停開訊息會提前七天顯示。校園資訊會在設定的開始時間顯示。時間以台灣時間為準。</p>
+<% if (error) { %><p role="alert" class="notice notice-error"><%= error %></p><% } %>
+
+<h2><%= editing ? '編輯跑馬燈' : '新增跑馬燈' %></h2>
+<form method="post" action="/staff/bulletins" class="report-form">
+  <% if (editing) { %><input type="hidden" name="id" value="<%= editing.bulletin_id %>"><% } %>
+  <div class="field">
+    <label for="bulletin-kind">訊息類型</label>
+    <select id="bulletin-kind" name="kind">
+      <option value="campus" <%= editing?.kind === 'campus' ? 'selected' : '' %>>校園資訊</option>
+      <option value="closure" <%= editing?.kind === 'closure' ? 'selected' : '' %>>場地可能停開</option>
+    </select>
+  </div>
+  <div class="field">
+    <label for="bulletin-venue">場地（可能停開時必填）</label>
+    <select id="bulletin-venue" name="venue_id">
+      <option value="">請選擇場地</option>
+      <% for (const venue of venues) { %>
+        <option value="<%= venue.venue_id %>" <%= editing?.venue_id === venue.venue_id ? 'selected' : '' %>><%= venue.name %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="bulletin-message">訊息內容（最多 180 字）</label>
+    <textarea id="bulletin-message" name="message" maxlength="180" required><%= editing?.message %></textarea>
+  </div>
+  <div class="field">
+    <label for="bulletin-start">開始時間</label>
+    <input id="bulletin-start" name="starts_at" type="datetime-local" value="<%= taipeiMinute(editing?.starts_at ?? now) %>" required>
+  </div>
+  <div class="field">
+    <label for="bulletin-end">結束時間</label>
+    <input id="bulletin-end" name="ends_at" type="datetime-local" value="<%= editing ? taipeiMinute(editing.ends_at) : '' %>" required>
+  </div>
+  <button class="btn" type="submit"><%= editing ? '儲存變更' : '發布訊息' %></button>
+  <% if (editing) { %><a href="/staff/bulletins">取消編輯</a><% } %>
+</form>
+
+<h2>已排程與曾發布的訊息</h2>
+<% if (!items.length) { %><p>目前沒有跑馬燈訊息。</p><% } %>
+<% for (const item of items) { %>
+  <article class="notice">
+    <h3><%= item.kind === 'closure' ? item.venue_name + '可能暫停開放' : '校園資訊' %></h3>
+    <p><%= item.message %></p>
+    <p><%= displayTaipeiMinute(item.starts_at) %> ～ <%= displayTaipeiMinute(item.ends_at) %><%= item.ends_at <= now ? ' · 已到期' : '' %></p>
+    <a href="/staff/bulletins?edit=<%= item.bulletin_id %>">編輯訊息</a>
+    <form method="post" action="/staff/bulletins/<%= item.bulletin_id %>/withdraw">
+      <button class="btn" type="submit">撤下訊息</button>
+    </form>
+  </article>
+<% } %>
+<%- include('../partials/footer') %>

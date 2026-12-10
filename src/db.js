@@ -89,4 +89,49 @@ db.exec(`
   );
 `);
 
+db.transaction(() => {
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'availability_changed_at')) {
+    db.exec('ALTER TABLE venues ADD COLUMN availability_changed_at INTEGER');
+  }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
+    db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');
+  }
+}).immediate();
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS venue_reports_merged_into ON venue_reports(merged_into);
+  CREATE TABLE IF NOT EXISTS venue_report_photos (
+    report_id INTEGER PRIMARY KEY REFERENCES venue_reports(report_id),
+    content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png')),
+    contents BLOB NOT NULL CHECK (length(contents) BETWEEN 1 AND 2097152)
+  );
+  CREATE TABLE IF NOT EXISTS dashboard_bulletins (
+    bulletin_id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('closure', 'campus')),
+    venue_id INTEGER REFERENCES venues(venue_id),
+    message TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL CHECK (ends_at > starts_at),
+    published_by INTEGER NOT NULL REFERENCES users(user_id),
+    withdrawn_at INTEGER,
+    CHECK ((kind = 'closure' AND venue_id IS NOT NULL) OR (kind = 'campus' AND venue_id IS NULL))
+  );
+  CREATE TABLE IF NOT EXISTS venue_availability_history (
+    event_id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    availability TEXT NOT NULL,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS venue_availability_history_venue
+    ON venue_availability_history(venue_id, changed_at, event_id);
+  INSERT INTO venue_availability_history (venue_id, availability)
+    SELECT venue_id, availability FROM venues v WHERE availability <> '開放中'
+      AND NOT EXISTS (SELECT 1 FROM venue_availability_history h WHERE h.venue_id = v.venue_id);
+  CREATE TRIGGER IF NOT EXISTS venues_log_availability
+    AFTER UPDATE OF availability ON venues WHEN OLD.availability <> NEW.availability
+    BEGIN
+      INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
+    END;
+`);
+
 module.exports = { db, DB_PATH };

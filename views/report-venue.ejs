@@ -2,7 +2,7 @@
 <h1>回報場地問題</h1>
 <% if (submitted) { %><p role="status" class="notice notice-success">已送出回報，櫃台會收到站內通知。</p><% } %>
 <% if (error) { %><p role="alert" class="notice notice-error"><%= error %></p><% } %>
-<form class="report-form" method="post" action="/reports">
+<form class="report-form" method="post" action="/reports" enctype="multipart/form-data">
   <div class="field">
     <label for="report-venue">場地</label>
     <select id="report-venue" name="venue_id" required>
@@ -23,6 +23,10 @@
   <div class="field">
     <label for="report-message">問題說明（最多 400 字）</label>
     <textarea id="report-message" name="message" maxlength="400" rows="4" required><%= values.message %></textarea>
+  </div>
+  <div class="field">
+    <label for="report-photo">照片（選填，JPG 或 PNG，最多 2 MB）</label>
+    <input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png">
   </div>
   <button class="btn" type="submit">送出回報</button>
 </form>

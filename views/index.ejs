@@ -1,5 +1,19 @@
 <%- include('partials/header') %>
 
+<section id="dashboard-bulletins" aria-label="首頁跑馬燈" <%= bulletins.length ? '' : 'hidden' %>>
+  <h2>場館與校園訊息</h2>
+  <ul id="bulletin-items">
+    <% for (const item of bulletins) { %>
+      <li data-id="<%= item.id %>" data-ends-at="<%= item.endsAt %>"><%= item.text %></li>
+    <% } %>
+  </ul>
+  <div id="bulletin-controls" hidden>
+    <button id="bulletin-pause" type="button">暫停輪播</button>
+    <button id="bulletin-next" type="button">下一則</button>
+    <span id="bulletin-position"></span>
+  </div>
+</section>
+
 <section class="venue-dashboard" aria-labelledby="dashboard-title">
   <p class="demo-label">Demo data · 虛構示範資料</p>
   <h1 id="dashboard-title">各場地人數看板</h1>
@@ -20,6 +34,7 @@
       <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
         <p class="venue-admission"><%= venue.admission %></p>
+        <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
         <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
         <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">
           <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
@@ -31,6 +46,7 @@
   </div>
 </section>
 
+<script src="/js/bulletins.js" defer></script>
 <script src="/js/dashboard.js" defer></script>
 
 <%- include('partials/footer') %>
