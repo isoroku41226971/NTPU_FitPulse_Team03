@@ -1,0 +1,72 @@
+# NTPU FitPulse
+
+Real-time sports center capacity and public-hour management. Students check how crowded each venue is before leaving the dorm; front-desk staff check people in and out, and students can join a waitlist when a venue is full.
+
+NTPU Software Engineering — Team 03 Scrum project. **All data in this app is fictional demo data**; it is not connected to any NTPU system.
+
+## Team
+
+| Role | Member |
+| --- | --- |
+| Product Owner | 陳泓青 |
+| Scrum Master | 彭權毅 |
+| Developers | All members |
+
+## Links
+
+- Jira (space key `FP`): _to be added_
+- [Product rules](docs/design.md)
+- [Working Agreement](docs/working-agreement.md)
+- [Definition of Done](docs/definition-of-done.md)
+- [Test record](docs/test-record.md)
+- [Daily Scrum notes](docs/daily-scrum.md)
+
+## Tech stack
+
+- Node.js + Express 5
+- EJS templates (server-rendered pages)
+- SQLite via `better-sqlite3`
+- GitHub Actions runs `npm test` on every pull request
+
+The project skeleton, styles and login approach are reused from this team's earlier CampusFix project.
+
+## Setup and run
+
+Requirements: [Node.js](https://nodejs.org/) 20 or later and Git.
+
+```bash
+git clone https://github.com/isoroku41226971/NTPU_FitPulse_Team03.git
+cd NTPU_FitPulse_Team03
+npm install
+npm start
+```
+
+Open http://localhost:3000. To use another port: `PORT=3001 npm start` (PowerShell: `$env:PORT=3001; npm start`).
+
+- `npm run dev` restarts the server automatically when files change.
+- `npm test` runs the automated tests.
+- The database is created automatically at `data/fitpulse.db`. To start fresh, stop the server and delete `data/`.
+- http://localhost:3000/health returns `{"status":"ok"}`.
+
+## Project structure
+
+```
+src/
+  server.js   starts the HTTP server
+  app.js      Express setup and routes
+  db.js       SQLite connection
+views/        EJS pages (partials/ holds the shared header and footer)
+public/       static files (css/)
+test/         automated tests (node --test)
+docs/         product rules, working agreement, DoD, test record, Daily Scrum
+```
+
+## Demo accounts
+
+_Added with the login story._
+
+## Contributing
+
+- Branch: `feature/FP-xx-short-name`; PR title starts with the Jira key, e.g. `FP-12 Add staff check-in`.
+- `main` is protected: every change needs a pull request approved by another member, and CI must pass.
+- Fill in the PR template's test card before requesting review.
