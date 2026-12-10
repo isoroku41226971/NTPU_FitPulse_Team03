@@ -54,7 +54,9 @@ Open http://localhost:3000. To use another port: `PORT=3001 npm start` (PowerShe
 src/
   server.js   starts the HTTP server
   app.js      Express setup and routes
-  db.js       SQLite connection
+  db.js       SQLite connection and schema
+  users.js    demo accounts, password hashing and seed
+  auth.js     login/logout sessions and the staff-only check
 views/        EJS pages (partials/ holds the shared header and footer)
 public/       static files (css/)
 test/         automated tests (node --test)
@@ -63,7 +65,14 @@ docs/         product rules, working agreement, DoD, test record, Daily Scrum
 
 ## Demo accounts
 
-_Added with the login story._
+All accounts are fictional and created automatically on first start (passwords are stored only as hashes).
+
+| Username | Password | Role |
+| --- | --- | --- |
+| `student01` … `student06` | `student-demo` | Student — views the dashboard, joins waitlists |
+| `staff01`, `staff02` | `staff-demo` | Front-desk staff — checks students in and out (`/staff`) |
+
+Pages under `/staff` require a staff login: not logged in → login page; a student account → 403.
 
 ## Contributing
 
