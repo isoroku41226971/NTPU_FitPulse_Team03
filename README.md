@@ -57,7 +57,7 @@ src/
   db.js       SQLite connection and schema
   users.js    demo accounts, password hashing and seed
   venues.js   venue seed and the dashboard's venue list
-  visits.js   check-in (visits table + venues.current_count in one transaction)
+  visits.js   check-in / check-out (visits + venues.current_count in one transaction)
   staff.js    front-desk routes under /staff
   live.js     live dashboard updates (GET /events, Server-Sent Events)
   auth.js     login/logout sessions and the staff-only check
@@ -86,6 +86,18 @@ Staff log in and open `/staff`, pick a student and a venue, and press Check-in. 
 refused when the venue is full (the student should join the waitlist) or when the student is
 already inside a venue. Each check-in inserts a `visits` row and adds 1 to
 `venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
+
+## Staff check-out (S4 / FP-7, FP-21)
+
+On `/staff`, press Check-out beside the student's current visit. The staff-only
+`POST /staff/check-out` accepts `visit_id`, records `checked_out_at` and subtracts
+one from the venue count in a single immediate transaction. A missing or closed
+visit is rejected; submitting an old form cannot close a newer visit. Departure
+is allowed even when the venue is closed or its temporary capacity is reduced.
+After commit, all open dashboards receive the new count through SSE. Success
+redirects to the desk with the departure time, so refreshing does not repeat it.
+
+Run `node --test test/check-out.test.js test/live.test.js` for S4 integration checks.
 
 ## Live dashboard updates (FP-23)
 
