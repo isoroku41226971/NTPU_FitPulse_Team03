@@ -14,6 +14,7 @@ function publicBulletins(now = Date.now()) {
     ORDER BY b.bulletin_id DESC
   `).all(now, now + previewWindowMs, now).map(item => ({
     id: item.bulletin_id,
+    kind: item.kind,
     text: item.kind === 'closure'
       ? `${item.venue_name}可能暫停開放（${displayTaipeiMinute(item.starts_at)} ～ ${displayTaipeiMinute(item.ends_at)}）：${item.message}`
       : item.message,

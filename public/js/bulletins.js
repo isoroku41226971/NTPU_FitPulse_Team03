@@ -1,6 +1,11 @@
 (function () {
   const region = document.getElementById('dashboard-bulletins');
   const list = document.getElementById('bulletin-items');
+  const level = document.getElementById('bulletin-level');
+  const controls = document.getElementById('bulletin-controls');
+  const position = document.getElementById('bulletin-position');
+  const prev = document.getElementById('bulletin-prev');
+  const next = document.getElementById('bulletin-next');
   const pause = document.getElementById('bulletin-pause');
   const rotationMs = 5000;
   const swipeDistance = 40;
@@ -10,7 +15,10 @@
   let drag = null;
   let paused = reducedMotion.matches;
   let entries = Array.from(list.children, item => ({
-    id: Number(item.dataset.id), text: item.textContent, endsAt: Number(item.dataset.endsAt),
+    id: Number(item.dataset.id),
+    kind: item.dataset.kind || 'campus',
+    text: item.textContent,
+    endsAt: Number(item.dataset.endsAt),
   }));
 
   function showMessage(text, direction) {
@@ -44,6 +52,7 @@
     region.hidden = !active.length;
     const canSwitch = active.length > 1;
     list.tabIndex = canSwitch ? 0 : -1;
+    controls.hidden = !canSwitch;
     pause.hidden = !canSwitch;
     const pauseLabel = paused ? '繼續輪播' : '暫停輪播';
     pause.setAttribute('aria-label', pauseLabel);
@@ -55,8 +64,13 @@
       return;
     }
     const index = active.findIndex(entry => entry.id === currentId);
-    const selected = active[index < 0 ? 0 : (index + step + active.length) % active.length];
+    const selectedIndex = index < 0 ? 0 : (index + step + active.length) % active.length;
+    const selected = active[selectedIndex];
     currentId = selected.id;
+    const kind = selected.kind === 'closure' ? 'closure' : 'campus';
+    region.dataset.kind = kind;
+    if (level) level.textContent = kind === 'closure' ? '緊急休館' : '一般資訊';
+    if (position) position.textContent = (selectedIndex + 1) + ' / ' + active.length;
     showMessage(selected.text, direction);
 
     const nextExpiry = Math.min(...active.map(entry => entry.endsAt)) - now;
@@ -67,6 +81,8 @@
     }
   }
 
+  prev?.addEventListener('click', () => render(-1, 'right'));
+  next?.addEventListener('click', () => render(1, 'left'));
   pause.addEventListener('click', () => {
     paused = !paused;
     render();

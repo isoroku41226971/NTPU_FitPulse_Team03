@@ -145,9 +145,57 @@
   background: var(--brand-tint);
   overflow-wrap: anywhere;
 }
-.bulletin-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; }
+#dashboard-bulletins[data-kind="closure"] {
+  border-left-color: #c2410c;
+  background: #fff4ed;
+}
+.bulletin-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .bulletin-heading h2 { margin: 0; color: var(--brand-deep); font-weight: 700; }
-#bulletin-pause { margin-inline-start: auto; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--brand-deep); font: inherit; cursor: pointer; }
+#dashboard-bulletins[data-kind="closure"] .bulletin-heading h2 { color: #9a3412; }
+.bulletin-level {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(14, 80, 129, .12);
+  color: var(--brand-deep);
+}
+#dashboard-bulletins[data-kind="closure"] .bulletin-level {
+  background: #ffedd5;
+  color: #9a3412;
+}
+.bulletin-controls {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.bulletin-controls[hidden] { display: none; }
+.bulletin-position {
+  font-size: 12px;
+  font-weight: 500;
+  color: #4b5563;
+  font-variant-numeric: tabular-nums;
+  margin-inline-end: 4px;
+}
+.bulletin-controls button {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 4px;
+  border: 1px solid rgba(14, 80, 129, .2);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, .75);
+  color: var(--brand-deep);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+}
+.bulletin-controls button:hover { background: #fff; }
+#dashboard-bulletins[data-kind="closure"] .bulletin-controls button {
+  border-color: rgba(154, 52, 18, .25);
+  color: #9a3412;
+}
 #bulletin-items { list-style: none; padding: 0; margin: 4px 0 0; font-size: 16px; }
 #bulletin-items[tabindex="0"] { touch-action: pan-y pinch-zoom; user-select: none; cursor: grab; }
 #bulletin-items.is-sliding { display: grid; overflow: hidden; }
