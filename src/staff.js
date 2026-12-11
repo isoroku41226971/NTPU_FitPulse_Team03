@@ -7,14 +7,16 @@ const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
-const { parseTaipeiMinute } = require('./taipei-time');
+const { parseTaipeiMinute, displayTaipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
 const { staffBulletins } = require('./bulletins');
+const { router: venueLogsRouter, recordVenueSettingLog, listVenueSettingLogs } = require('./venue-logs');
 
 const router = express.Router();
 router.use('/reports', staffReports);
 router.use('/daily-usage', dailyUsage);
 router.use('/bulletins', staffBulletins);
+router.use('/venue-logs', venueLogsRouter);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.
 function parseId(value) {
@@ -30,6 +32,7 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
     availabilityOptions,
     students: listStudents(),
     openVisits: listOpenVisits(),
+    recentVenueLogs: listVenueSettingLogs({ limit: 5 }),
     reportCount: pendingReportCount(),
     message,
     error,
@@ -61,7 +64,18 @@ router.post('/venues/:id/availability', (req, res) => {
   if (!id || !availabilityOptions.includes(value)) {
     return renderDesk(res, { status: 400, error: '場地或開放狀態無效' });
   }
+  const before = db.prepare('SELECT availability FROM venues WHERE venue_id = ?').get(id);
   if (!setAvailability(id, value)) return renderDesk(res, { status: 404, error: '找不到這個場地' });
+  if (before && before.availability !== value) {
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'availability',
+      action: '變更開放狀態',
+      previousValue: before.availability,
+      newValue: value,
+      changedBy: req.user.userId,
+    });
+  }
   notifyVenuesChanged();
   res.redirect(303, '/staff#availability');
 });
@@ -70,8 +84,19 @@ router.post('/venues/:id/capacity', (req, res) => {
   const id = parseId(req.params.id);
   const raw = req.body?.temporary_capacity;
   const limit = raw === '' ? null : parseId(raw);
+  const before = id ? db.prepare('SELECT capacity, temporary_capacity FROM venues WHERE venue_id = ?').get(id) : null;
   if (!id || limit === undefined || !setTemporaryCapacity(id, limit)) {
     return renderDesk(res, { status: 400, error: '臨時容量須為 1 到原容量之間的整數。留空可恢復原容量。' });
+  }
+  if (before && before.temporary_capacity !== limit) {
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'capacity',
+      action: limit === null ? '恢復原容量' : '設定臨時容量',
+      previousValue: before.temporary_capacity === null ? `原容量 ${before.capacity} 人` : `臨時容量 ${before.temporary_capacity} 人`,
+      newValue: limit === null ? `恢復原容量 ${before.capacity} 人` : `臨時容量 ${limit} 人`,
+      changedBy: req.user.userId,
+    });
   }
   notifyVenuesChanged();
   res.redirect(303, '/staff#capacity');
@@ -82,8 +107,19 @@ router.post('/venues/:id/announcement', (req, res) => {
   if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
     return renderDesk(res, { status: 404, error: '找不到這個場地' });
   }
+  const existing = db.prepare('SELECT message, expires_at FROM venue_announcements WHERE venue_id = ?').get(id);
   if (req.body?.action === 'remove') {
     db.prepare('DELETE FROM venue_announcements WHERE venue_id = ?').run(id);
+    if (existing) {
+      recordVenueSettingLog({
+        venueId: id,
+        settingType: 'announcement',
+        action: '撤下場地公告',
+        previousValue: `${existing.message}（至 ${displayTaipeiMinute(existing.expires_at)}）`,
+        newValue: '已撤下',
+        changedBy: req.user.userId,
+      });
+    }
   } else {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const expiresAt = parseTaipeiMinute(req.body?.expires_at);
@@ -95,6 +131,14 @@ router.post('/venues/:id/announcement', (req, res) => {
       VALUES (?, ?, ?, ?) ON CONFLICT(venue_id) DO UPDATE SET
         message = excluded.message, expires_at = excluded.expires_at, published_by = excluded.published_by
     `).run(id, message, expiresAt, req.user.userId);
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'announcement',
+      action: existing ? '更新場地公告' : '發布場地公告',
+      previousValue: existing ? `${existing.message}（至 ${displayTaipeiMinute(existing.expires_at)}）` : '無',
+      newValue: `${message}（至 ${displayTaipeiMinute(expiresAt)}）`,
+      changedBy: req.user.userId,
+    });
   }
   notifyVenuesChanged();
   res.redirect(303, '/staff#announcements');
