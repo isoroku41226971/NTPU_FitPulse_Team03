@@ -145,6 +145,9 @@ test('a full venue rejects check-in with a "full" message and saves nothing', as
   assert.equal((await postCheckIn({ username: 'student01', venue_id: VENUE.weights })).status, 303);
 });
 
+// HTTP level: the two responses are 303 and 409. Requests in one Node process run one
+// after the other, so the real parallel case (separate connections) is covered by
+// test/concurrency.test.js (FP-25).
 test('two staff taking the last place at the same time: only one succeeds', async () => {
   fillVenue(VENUE.volleyball, 11);
   const [a, b] = await Promise.all([
