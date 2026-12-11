@@ -98,16 +98,17 @@ refreshing the separate dashboard); success showed departure time, active list
 was empty. A second stale staff tab was rejected with the absent/already-out
 message and the dashboard remained 0. No console errors on the success tab.
 
-### Independent acceptance — pending FP-22
+### FP-22 / FP-36 驗收（2026-12-11）
 
-These rows are intentionally pending; the author/helper must not sign as another tester.
-The existing S12-05 member-test row above remains pending until that member reruns it.
+先更新到 main `080c43d`（含 PR #15），以全新 SQLite 資料庫和獨立 Chrome 工作階段驗收。完整 `npm test` 48/48 通過。
 
 | Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| S4-AC1 | S4 / FP-7 | staff01 checks in student01, then clicks their Check-out button | Count -1, departure time saved, active row removed | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
-| S4-AC2 | S4 / FP-7 | Open two staff tabs before departure, check out in one, then submit the other | Rejected with message; count never decremented twice | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
-| S4-AC3 | S4 / FP-7 | Keep a separate public dashboard open during checkout; refresh and restart afterwards | Correct count immediately and after reload/restart | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
+| S4-AC1 | S4 / FP-22 | staff01 為 student01 在重訓室 check-in，按 Check-out | 人數減 1，記錄離場時間並移除場內名單 | 重訓室 1/30 → 0/30，成功訊息顯示離場時間，場內名單清空 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場成功](evidence/fp22/s4-ac1-success.jpg) |
+| S4-AC2 | S4 / FP-22 | staff02 在離場前開櫃台頁。staff01 完成離場後，用 staff02 的舊頁面再送出 | 重複離場被拒，人數維持 0 | 顯示此筆紀錄已 check-out 或學生不在場內，重訓室仍為 0/30 | Pass | 陳建捷（jiejie） / 2026-12-11 | [重複離場](evidence/fp22/s4-ac2-stale.jpg) |
+| S4-AC3 | S4 / FP-22 | 另一瀏覽器工作階段保持首頁開啟。離場後重新啟動伺服器並載入首頁和櫃台 | 離場人數即時更新，資料重啟後保留 | 首頁免重整即顯示 0/30，重啟及重載後仍為 0/30，櫃台名單仍空 | Pass | 陳建捷（jiejie） / 2026-12-11 | [即時更新](evidence/fp22/s4-ac3-live.jpg)、[重啟](evidence/fp22/s4-ac3-restart.jpg) |
+
+| S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
 ## 重測紀錄 (Retests)
 
