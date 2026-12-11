@@ -123,3 +123,38 @@ test('FP-72: staff reports support venue/status filtering, in-progress transitio
   assert.match(filteredResolved, /已完成更換並測試正常/);
   assert.doesNotMatch(filteredResolved, /場地地板潮濕/);
 });
+
+test('FP-72: students see only their own report progress with staff notes, merged reports follow the main report', async () => {
+  const other = await login('student02', 'student-demo');
+  assert.equal((await request('/reports', student, { venue_id: '3', category: '其他', message: '桌球網鬆了' })).status, 303);
+  assert.equal((await request('/reports', student, { venue_id: '3', category: '其他', message: '桌球網也歪了' })).status, 303);
+  const otherSubmit = await request('/reports', other, { venue_id: '4', category: '環境問題', message: '他人的排球場回報' });
+  assert.equal(otherSubmit.headers.get('location'), '/reports?submitted=1#my-reports');
+
+  const ids = db.prepare("SELECT report_id, message FROM venue_reports WHERE venue_id = 3 ORDER BY report_id").all();
+  const [main, duplicate] = ids.map(row => row.report_id);
+
+  let page = await (await request('/reports', student)).text();
+  assert.match(page, /我的回報進度/);
+  assert.match(page, new RegExp(`id="my-report-${main}" data-status="pending"`));
+  assert.match(page, /已收到/);
+  assert.doesNotMatch(page, /他人的排球場回報/);
+
+  assert.equal((await request(`/staff/reports/${duplicate}/merge`, staff, { target_id: main })).status, 303);
+  assert.equal((await request(`/staff/reports/${main}/update`, staff, { status: 'in_progress', staff_note: '已請廠商週五更換球網' })).status, 303);
+  page = await (await request('/reports', student)).text();
+  assert.match(page, new RegExp(`id="my-report-${main}" data-status="in_progress"`));
+  assert.match(page, new RegExp(`id="my-report-${duplicate}" data-status="in_progress"`));
+  assert.match(page, new RegExp(`已與同場地、同分類的回報 #${main} 合併處理`));
+  assert.match(page, /櫃台補充說明：<\/strong>已請廠商週五更換球網/);
+
+  assert.equal((await request(`/staff/reports/${main}/update`, staff, { status: 'resolved', staff_note: '球網已更換完成' })).status, 303);
+  page = await (await request('/reports', student)).text();
+  assert.match(page, new RegExp(`id="my-report-${main}" data-status="resolved"`));
+  assert.match(page, /已處理/);
+  assert.match(page, /球網已更換完成/);
+
+  const otherPage = await (await request('/reports', other)).text();
+  assert.match(otherPage, /他人的排球場回報/);
+  assert.doesNotMatch(otherPage, /桌球網鬆了/);
+});

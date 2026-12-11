@@ -12,13 +12,41 @@ studentReports.use((req, res, next) => {
   next();
 });
 
-function renderReportForm(res, { status = 200, submitted = false, error = null, values = {} } = {}) {
-  res.status(status).render('report-venue', {
-    title: '回報場地問題', venues: listVenues(), categories, submitted, error, values
+// Student-facing wording for each staff status (FP-72).
+const studentStatusLabels = { pending: '已收到', in_progress: '處理中', resolved: '已處理' };
+
+// A student's own reports, newest first. A report merged into another one
+// follows the main report's status and staff note.
+function studentReportList(userId) {
+  return db.prepare(`
+    SELECT r.report_id, r.category, r.message, r.created_at, r.merged_into,
+           v.name AS venue_name,
+           COALESCE(m.status, r.status) AS status,
+           COALESCE(m.resolved_at, r.resolved_at) AS resolved_at,
+           COALESCE(m.staff_note, r.staff_note) AS staff_note,
+           EXISTS (SELECT 1 FROM venue_report_photos p WHERE p.report_id = r.report_id) AS has_photo
+    FROM venue_reports r
+    JOIN venues v ON v.venue_id = r.venue_id
+    LEFT JOIN venue_reports m ON m.report_id = r.merged_into
+    WHERE r.user_id = ?
+    ORDER BY r.report_id DESC
+  `).all(userId).map(row => {
+    const status = row.resolved_at ? 'resolved' : (studentStatusLabels[row.status] ? row.status : 'pending');
+    return { ...row, status, status_label: studentStatusLabels[status] };
   });
 }
 
-studentReports.get('/', (req, res) => renderReportForm(res, { submitted: req.query.submitted === '1' }));
+function renderReportForm(res, { status = 200, submitted = false, error = null, values = {} } = {}) {
+  res.status(status).render('report-venue', {
+    title: '回報場地問題', venues: listVenues(), categories, submitted, error, values,
+    myReports: studentReportList(res.req.user.userId),
+  });
+}
+
+studentReports.get('/', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  renderReportForm(res, { submitted: req.query.submitted === '1' });
+});
 const maxPhotoBytes = 2 * 1024 * 1024;
 const multipart = express.raw({ type: 'multipart/form-data', limit: maxPhotoBytes + 32 * 1024 });
 const pngHeader = Buffer.from('89504e470d0a1a0a', 'hex');
@@ -73,7 +101,7 @@ studentReports.post('/', multipart, async (req, res) => {
     });
   }
   insertReport(venueId, req.user.userId, category, content, photo);
-  res.redirect(303, '/reports?submitted=1');
+  res.redirect(303, '/reports?submitted=1#my-reports');
 });
 studentReports.use((error, req, res, next) => {
   if (error.type !== 'entity.too.large') return next(error);
@@ -219,4 +247,4 @@ staffReports.post('/:id/resolve', (req, res) => {
   res.redirect(303, '/staff/reports');
 });
 
-module.exports = { studentReports, staffReports, pendingReportCount, reportStatuses };
+module.exports = { studentReports, staffReports, pendingReportCount, reportStatuses, studentReportList };
