@@ -346,7 +346,7 @@ a:hover { color: var(--brand); }
 .peak-hours-table td { border-left: 1px solid var(--bg); }
 .peak-hours-table thead th:first-child, .peak-hours-table tbody th { position: sticky; left: 0; background: var(--bg); }
 .peak-hours-key [data-band="low"], .peak-hours-table [data-band="low"] { background: #d8edff; }
-.peak-hours-key [data-band="medium"], .peak-hours-table [data-band="medium"] { background: #e6d6f5; }
+.peak-hours-key [data-band="medium"], .peak-hours-table [data-band="medium"] { background: #ffe39a; }
 .peak-hours-key [data-band="high"], .peak-hours-table [data-band="high"] { background: #f49b9b; }
 
 /* ---------- Staff handling page ---------- */
