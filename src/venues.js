@@ -18,15 +18,35 @@ function setAvailability(id, value) {
   return db.prepare('UPDATE venues SET availability = ? WHERE venue_id = ?').run(value, id).changes;
 }
 
+function setTemporaryCapacity(id, limit) {
+  return db.prepare(`
+    UPDATE venues SET temporary_capacity = ?
+    WHERE venue_id = ? AND (? IS NULL OR ? <= capacity)
+  `).run(limit, id, limit, limit).changes;
+}
+
 function listVenues() {
-  return db.prepare('SELECT venue_id, name, capacity, current_count, availability FROM venues ORDER BY venue_id').all().map(venue => {
+  return db.prepare(`
+    SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
+           COALESCE(v.temporary_capacity, v.capacity) AS capacity,
+           v.current_count, v.availability, v.temporary_capacity,
+           a.message AS announcement, a.expires_at AS announcement_expires_at
+    FROM venues v LEFT JOIN venue_announcements a
+      ON a.venue_id = v.venue_id AND a.expires_at > ?
+    ORDER BY v.venue_id
+  `).all(Date.now()).map(venue => {
     // Compare exact occupancy before rounding any display values.
     const ratio = venue.current_count / venue.capacity;
     const crowd = ratio >= 0.9 ? 'red' : ratio >= 0.6 ? 'yellow' : 'green';
-    let admission = venue.availability;
-    if (admission === '開放中') admission = venue.current_count < venue.capacity ? '開放中 · 可入場' : '開放中 · 已滿';
-    return { ...venue, admission, crowd, label: { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd] };
+    const canEnter = venue.availability === '開放中' && venue.current_count < venue.capacity;
+    const admission = venue.availability === '開放中'
+      ? (canEnter ? '開放中 · 可入場' : '開放中 · 已滿')
+      : venue.availability;
+    const label = venue.current_count >= venue.capacity
+      ? '已達容量上限'
+      : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
+    return { ...venue, canEnter, admission, crowd, label };
   });
 }
 
-module.exports = { seedVenues, listVenues, availabilityOptions, setAvailability };
+module.exports = { seedVenues, listVenues, availabilityOptions, setAvailability, setTemporaryCapacity };

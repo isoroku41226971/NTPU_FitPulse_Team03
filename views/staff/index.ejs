@@ -2,6 +2,7 @@
 
 <h1>櫃台專區</h1>
 <p class="lead">登入者：<%= currentUser.name %>（<%= currentUser.username %>）</p>
+<p><a href="/staff/reports">場地問題回報</a> <span id="report-notification" data-count="<%= reportCount %>" role="status">（<%= reportCount %> 件待處理）</span></p>
 
 <% if (message) { %>
   <div class="notice notice-success" role="status"><%= message %></div>
@@ -48,6 +49,8 @@
   </form>
 <% } %>
 
+<%- include('venue-settings') %>
+
 <h2>目前場內（<%= openVisits.length %> 人）</h2>
 <% if (openVisits.length === 0) { %>
   <p class="muted">目前沒有人在場內。</p>
@@ -75,4 +78,5 @@
 <% } %>
 <p class="muted">Check-out 功能由 FP-21 加入這個頁面。本系統所有資料皆為虛構的示範資料。</p>
 
+<script src="/js/staff-notifications.js" defer></script>
 <%- include('../partials/footer') %>

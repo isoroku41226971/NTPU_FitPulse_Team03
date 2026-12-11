@@ -1,0 +1,19 @@
+<%- include('../partials/header') %>
+<h1>場地問題回報</h1>
+<p><a href="/staff">返回櫃台專區</a></p>
+<% if (!reports.length) { %><p>目前沒有回報。</p><% } %>
+<% for (const report of reports) { %>
+  <article class="notice">
+    <h2><%= report.venue_name %> · <%= report.category %></h2>
+    <p><%= report.display_name %> · <%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %></p>
+    <p class="venue-report-message"><%= report.message %></p>
+    <% if (report.resolved_at) { %>
+      <p>已處理</p>
+    <% } else { %>
+      <form method="post" action="/staff/reports/<%= report.report_id %>/resolve">
+        <button class="btn" type="submit">標記已處理</button>
+      </form>
+    <% } %>
+  </article>
+<% } %>
+<%- include('../partials/footer') %>

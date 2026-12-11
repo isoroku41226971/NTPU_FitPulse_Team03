@@ -1,0 +1,29 @@
+<%- include('partials/header') %>
+<h1>回報場地問題</h1>
+<% if (submitted) { %><p role="status" class="notice notice-success">已送出回報，櫃台會收到站內通知。</p><% } %>
+<% if (error) { %><p role="alert" class="notice notice-error"><%= error %></p><% } %>
+<form class="report-form" method="post" action="/reports">
+  <div class="field">
+    <label for="report-venue">場地</label>
+    <select id="report-venue" name="venue_id" required>
+      <option value="">請選擇場地</option>
+      <% for (const venue of venues) { %>
+        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="report-category">分類</label>
+    <select id="report-category" name="category" required>
+      <% for (const category of categories) { %>
+        <option <%= values.category === category ? 'selected' : '' %>><%= category %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="report-message">問題說明（最多 400 字）</label>
+    <textarea id="report-message" name="message" maxlength="400" rows="4" required><%= values.message %></textarea>
+  </div>
+  <button class="btn" type="submit">送出回報</button>
+</form>
+<%- include('partials/footer') %>

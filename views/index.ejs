@@ -6,16 +6,25 @@
   <p class="lead">出門前，先看看哪裡還有空間。</p>
   <p class="muted">免登入查看。櫃台 check-in / check-out 後，人數會自動更新，不用重新整理。</p>
   <p id="live-status" class="live-status" data-state="loading">○ 連線中…</p>
+  <p id="last-sync" hidden>最後同步 <time></time> <span id="stale-data" hidden>（資料可能已過期）</span></p>
+  <div id="venue-filter" hidden>
+    <label><input id="available-only" type="checkbox"> 只看現在可入場的場地</label>
+  </div>
+  <div id="no-available-venues" class="notice" hidden>
+    <p role="status">目前沒有可入場的場地。查看全部可確認額滿或暫停開放的原因。</p>
+    <button class="btn" id="show-all-venues" type="button">查看全部</button>
+  </div>
   <p class="crowd-legend">綠色：低於 60% · 黃色：60% 至未滿 90% · 紅色：90% 以上</p>
   <div class="venue-grid">
     <% for (const venue of venues) { %>
-      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" aria-labelledby="venue-<%= venue.venue_id %>">
+      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
         <p class="venue-admission"><%= venue.admission %></p>
+        <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
         <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">
           <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
         </p>
-        <meter min="0" max="<%= venue.capacity %>" value="<%= venue.current_count %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
+        <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
         <p class="crowd-status"><span aria-hidden="true">●</span> <span class="crowd-label"><%= venue.label %></span></p>
       </article>
     <% } %>

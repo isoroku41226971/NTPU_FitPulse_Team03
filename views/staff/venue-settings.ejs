@@ -1,0 +1,29 @@
+<h2 id="capacity">臨時容量</h2>
+<p>輸入臨時上限，留空可恢復原容量。</p>
+<div class="operations-grid">
+  <% for (const venue of venues) { %>
+    <form class="report-form" method="post" action="/staff/venues/<%= venue.venue_id %>/capacity">
+      <label for="limit-<%= venue.venue_id %>"><%= venue.name %>（原容量 <%= venue.standard_capacity %> 人）</label>
+      <input id="limit-<%= venue.venue_id %>" name="temporary_capacity" type="number" min="1" max="<%= venue.standard_capacity %>" value="<%= venue.temporary_capacity %>">
+      <button class="btn" type="submit">儲存臨時容量</button>
+    </form>
+  <% } %>
+</div>
+
+<h2 id="announcements">場地公告</h2>
+<div class="operations-grid">
+  <% for (const venue of venues) { %>
+    <form class="report-form" method="post" action="/staff/venues/<%= venue.venue_id %>/announcement">
+      <h3><%= venue.name %></h3>
+      <label for="announcement-<%= venue.venue_id %>">公告內容</label>
+      <textarea id="announcement-<%= venue.venue_id %>" name="message" maxlength="240" required><%= venue.announcement %></textarea>
+      <label for="expires-<%= venue.venue_id %>">到期時間（台灣時間）</label>
+      <input id="expires-<%= venue.venue_id %>" name="expires_at" type="datetime-local" required
+        value="<%= venue.announcement_expires_at ? new Date(venue.announcement_expires_at + 28800000).toISOString().slice(0,16) : '' %>">
+      <button class="btn" type="submit">發布公告</button>
+      <% if (venue.announcement) { %>
+        <button class="btn" name="action" value="remove" formnovalidate type="submit">撤下公告</button>
+      <% } %>
+    </form>
+  <% } %>
+</div>
