@@ -16,12 +16,24 @@
 <% } %>
 
 <% if (hours.length) { %>
+  <p>示範資料期間 <time datetime="<%= sample.sample_start %>"><%= sample.sample_start %></time> 至 <time datetime="<%= sample.sample_end %>"><%= sample.sample_end %></time></p>
+  <% if (peaks.length) { %>
+    <section aria-labelledby="peak-hours-top-title">
+      <h2 id="peak-hours-top-title">最忙的時段</h2>
+      <ol class="peak-hours-top">
+        <% for (const peak of peaks) { %>
+          <li><%= peak.weekday %> <%= peak.from %>–<%= peak.to %><br><strong>平均 <%= peak.average %> 人</strong></li>
+        <% } %>
+      </ol>
+    </section>
+  <% } %>
   <p id="peak-hours-key" class="peak-hours-key">
     顏色依原場地容量（<%= venue.capacity %> 人）標示
     <span data-band="low">未滿 30%</span><span data-band="medium">30% 至未滿 60%</span><span data-band="high">60% 以上</span>
   </p>
+  <p id="peak-hours-values" class="muted">0＝平均 0 人 · —＝沒有紀錄</p>
   <div class="report-table-wrapper peak-hours-scroll" tabindex="0" role="region" aria-labelledby="peak-hours-caption">
-    <table class="report-table peak-hours-table" aria-describedby="peak-hours-key">
+    <table class="report-table peak-hours-table" aria-describedby="peak-hours-key peak-hours-values">
       <caption id="peak-hours-caption"><%= venue.name %> · 每小時平均同時在場人數</caption>
       <thead>
         <tr>

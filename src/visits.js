@@ -7,7 +7,7 @@ const { notifyVenuesChanged } = require('./live');
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
   return db
-    .prepare("SELECT user_id, username, display_name FROM users WHERE role = 'student' ORDER BY username")
+    .prepare("SELECT user_id, username, display_name, student_number FROM users WHERE role = 'student' ORDER BY username")
     .all();
 }
 

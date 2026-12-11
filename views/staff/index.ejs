@@ -12,12 +12,19 @@
 
 <h2>Check-in</h2>
 <form class="report-form" method="post" action="/staff/check-in">
+  <div id="check-in-search" hidden>
+    <div class="field">
+      <label for="student-number-search">搜尋學號</label>
+      <input id="student-number-search" type="search" inputmode="numeric" autocomplete="off" aria-controls="username">
+      <span id="student-search-status" role="status" hidden>沒有符合這個學號的學生。</span>
+    </div>
+  </div>
   <div class="field">
     <label for="username">學生</label>
     <select id="username" name="username" required>
       <option value="">請選擇學生</option>
       <% for (const student of students) { %>
-        <option value="<%= student.username %>" <%= values.username === student.username ? 'selected' : '' %>><%= student.display_name %>（<%= student.username %>）</option>
+        <option value="<%= student.username %>" data-student-number="<%= student.student_number %>" <%= values.username === student.username ? 'selected' : '' %>><%= student.display_name %>（<%= student.username %><% if (student.student_number) { %> · <%= student.student_number %><% } %>）</option>
       <% } %>
     </select>
   </div>
@@ -54,7 +61,15 @@
 <% if (openVisits.length === 0) { %>
   <p class="muted">目前沒有人在場內。</p>
 <% } else { %>
-  <div class="report-table-wrapper" role="region" aria-label="目前場內名單" tabindex="0">
+  <div id="open-visits-filter" hidden>
+    <label for="open-visits-venue">依場地篩選</label>
+    <select id="open-visits-venue" aria-controls="open-visits-list">
+      <option value="">全部場地</option>
+      <% for (const venue of venues) { %><option value="<%= venue.venue_id %>"><%= venue.name %></option><% } %>
+    </select>
+  </div>
+  <p id="open-visits-empty" class="muted" role="status" hidden>目前沒有人在這個場地。</p>
+  <div id="open-visits-list" class="report-table-wrapper" role="region" aria-label="目前場內名單" tabindex="0">
     <table class="report-table">
       <thead>
         <tr>
@@ -66,7 +81,7 @@
       </thead>
       <tbody>
         <% for (const visit of openVisits) { %>
-          <tr data-visit-id="<%= visit.visit_id %>">
+          <tr data-visit-id="<%= visit.visit_id %>" data-venue-id="<%= visit.venue_id %>">
             <td><%= visit.display_name %>（<%= visit.username %>）</td>
             <td><%= visit.venue_name %></td>
             <td><%= visit.checked_in_at %></td>
@@ -84,4 +99,5 @@
 <% } %>
 <p class="muted">請確認學生與場地後，按 Check-out 辦理離場。本系統所有資料皆為虛構的示範資料。</p>
 
+<script src="/js/staff-visit-filters.js" defer></script>
 <%- include('../partials/footer') %>

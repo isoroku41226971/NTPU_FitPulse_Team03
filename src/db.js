@@ -27,10 +27,18 @@ db.exec(`
     username      TEXT    NOT NULL UNIQUE,
     display_name  TEXT    NOT NULL,
     role          TEXT    NOT NULL CHECK (role IN ('student', 'staff')),
+    student_number TEXT,
     password_hash TEXT    NOT NULL,
     created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
   );
 `);
+
+db.transaction(() => {
+  if (!db.pragma('table_info(users)').some(column => column.name === 'student_number')) {
+    db.exec('ALTER TABLE users ADD COLUMN student_number TEXT');
+  }
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS users_student_number ON users (student_number)');
+}).immediate();
 
 // Persist occupancy; constraints also protect future check-in/out writes.
 db.exec(`

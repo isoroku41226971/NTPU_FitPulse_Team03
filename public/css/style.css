@@ -210,6 +210,14 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
 .staff-drawer a:hover, .staff-drawer a[aria-current="page"] { background: var(--brand-tint); }
 .staff-drawer a[aria-current="page"] { border-inline-start-color: var(--brand-deep); font-weight: 700; }
 #report-notification { color: var(--brand-deep); font-size: 13px; }
+#staff-pending-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--brand-deep);
+  font-size: 12px;
+  white-space: nowrap;
+}
 
 .site-footer {
   border-top: 1px solid var(--grey-rule);
@@ -402,14 +410,21 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
 .report-table td { overflow-wrap: anywhere; }
 
 .peak-hours-form, .peak-hours-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.peak-hours-form select { padding: 6px 10px; font: inherit; }
+.peak-hours-form select, #open-visits-venue { padding: 6px 10px; font: inherit; }
+#open-visits-filter { margin: 0 0 10px; }
 .peak-hours-key span { padding: 3px 8px; border-radius: 4px; }
-.peak-hours-scroll { border-style: solid; }
+.peak-hours-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 8px; margin: 0 0 16px; padding: 0; list-style: none; }
+.peak-hours-top li { padding: 10px 12px; border-radius: 6px; background: var(--brand-tint); }
+.peak-hours-top strong { color: var(--brand-deep); font-weight: 700; }
+.peak-hours-scroll { max-height: min(65dvh, 32rem); overflow: auto; border-style: solid; }
 .peak-hours-table { min-width: 29rem; font-variant-numeric: tabular-nums; }
 .peak-hours-table caption { padding: 12px; text-align: left; font-weight: 700; }
 .peak-hours-table th, .peak-hours-table td { text-align: center; }
 .peak-hours-table td { border-left: 1px solid var(--bg); }
-.peak-hours-table thead th:first-child, .peak-hours-table tbody th { position: sticky; left: 0; background: var(--bg); }
+.peak-hours-table thead th, .peak-hours-table tbody th { position: sticky; background: var(--bg); }
+.peak-hours-table thead th { top: 0; z-index: 2; opacity: 1; }
+.peak-hours-table thead th:first-child { left: 0; z-index: 3; }
+.peak-hours-table tbody th { left: 0; z-index: 1; }
 .peak-hours-key [data-band="low"], .peak-hours-table [data-band="low"] { background: #d8edff; }
 .peak-hours-key [data-band="medium"], .peak-hours-table [data-band="medium"] { background: #ffe39a; }
 .peak-hours-key [data-band="high"], .peak-hours-table [data-band="high"] { background: #f49b9b; }

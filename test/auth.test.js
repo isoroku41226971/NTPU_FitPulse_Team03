@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 process.env.DB_PATH = ':memory:';
 const app = require('../src/app');
 const { db } = require('../src/db');
-const { DEMO_USERS, verifyPassword } = require('../src/users');
+const { DEMO_USERS, seedDemoUsers, verifyPassword } = require('../src/users');
 
 let server;
 let base;
@@ -59,6 +59,15 @@ test('all 8 demo accounts are seeded with hashed passwords', () => {
     assert.ok(!row.password_hash.includes(demo.password));
     assert.ok(verifyPassword(demo.password, row.password_hash));
   }
+});
+
+test('older demo students receive their number without resetting their account', () => {
+  db.prepare('UPDATE users SET student_number = NULL WHERE username = ?').run(STUDENT.username);
+  const lookup = db.prepare('SELECT user_id, password_hash, student_number FROM users WHERE username = ?');
+  const existing = lookup.get(STUDENT.username);
+  seedDemoUsers();
+  assert.deepEqual(lookup.get(STUDENT.username), { ...existing, student_number: '00000001' });
+  assert.equal(lookup.get(STAFF.username).student_number, null);
 });
 
 test('staff login succeeds and goes to /staff with an httpOnly cookie', async () => {

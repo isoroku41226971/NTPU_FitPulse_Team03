@@ -10,6 +10,7 @@ const DEMO_USERS = [
   ...['01', '02', '03', '04', '05', '06'].map(n => ({
     username: `student${n}`,
     displayName: `示範學生 ${n}`,
+    studentNumber: `000000${n}`,
     role: 'student',
     password: STUDENT_PASSWORD,
   })),
@@ -32,18 +33,24 @@ function verifyPassword(password, stored) {
   return crypto.timingSafeEqual(actual, expected);
 }
 
-// Adds any demo account that is missing. Existing accounts are left unchanged,
-// so restarting the server never resets anything.
+// Add missing demo accounts and backfill the numbers on older demo student accounts.
 function seedDemoUsers() {
   const exists = db.prepare('SELECT 1 FROM users WHERE username = ?');
   const insert = db.prepare(
-    'INSERT INTO users (username, display_name, role, password_hash) VALUES (?, ?, ?, ?)'
+    'INSERT INTO users (username, display_name, role, password_hash, student_number) VALUES (?, ?, ?, ?, ?)'
   );
-  for (const user of DEMO_USERS) {
-    if (!exists.get(user.username)) {
-      insert.run(user.username, user.displayName, user.role, hashPassword(user.password));
+  const backfill = db.prepare(`
+    UPDATE users SET student_number = ? WHERE username = ? AND role = 'student' AND student_number IS NULL
+  `);
+  db.transaction(() => {
+    for (const user of DEMO_USERS) {
+      if (!exists.get(user.username)) {
+        insert.run(user.username, user.displayName, user.role, hashPassword(user.password), user.studentNumber ?? null);
+      } else if (user.studentNumber) {
+        backfill.run(user.studentNumber, user.username);
+      }
     }
-  }
+  }).immediate();
 }
 
 function findUserByUsername(username) {
