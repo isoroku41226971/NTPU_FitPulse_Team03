@@ -98,6 +98,13 @@ After commit, all open dashboards receive the new count through SSE. Success
 redirects to the desk with the departure time, so refreshing does not repeat it.
 
 Run `node --test test/check-out.test.js test/live.test.js` for S4 integration checks.
+## Last place only once (FP-25)
+
+Check-in reads the count and saves the visit inside one `BEGIN IMMEDIATE` transaction, so
+when two front desks take the last place at the same moment, one succeeds and the other is
+told the venue is full; this also holds for a temporary capacity. `test/concurrency.test.js`
+runs check-ins in parallel from separate database connections (worker threads) to prove it;
+replacing `.immediate` with an ordinary transaction makes those tests fail.
 
 ## Live dashboard updates (FP-23)
 

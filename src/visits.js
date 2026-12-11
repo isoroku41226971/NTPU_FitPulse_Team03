@@ -71,9 +71,13 @@ const checkInTransaction = db.transaction((username, venueId) => {
 });
 
 // Check a student in to a venue. Returns { visit } on success, or { error } with
-// 'unknown-student', 'unknown-venue', 'already-inside' or 'full'. Nothing is saved on error.
-// `immediate` takes the write lock at the start, so two staff taking the last
-// place at the same time are handled one after the other.
+// 'unknown-student', 'unknown-venue', 'closed', 'already-inside' or 'full'. Nothing is
+// saved on error.
+// Last place (FP-25, S6): `immediate` takes the write lock before the capacity is read.
+// A second check-in from another connection waits for that lock, then reads the new
+// count and gets 'full'. With an ordinary (deferred) transaction it would read the old
+// count and then fail with SQLITE_BUSY, a 500 page for the staff.
+// test/concurrency.test.js checks this with real parallel connections.
 function checkIn(username, venueId) {
   const result = checkInTransaction.immediate(username, venueId);
   // After the commit: push the new headcount to open dashboards (FP-23).
