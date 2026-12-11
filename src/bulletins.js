@@ -11,12 +11,12 @@ function publicBulletins(now = Date.now()) {
     FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
     WHERE b.withdrawn_at IS NULL AND b.ends_at > ?
       AND b.starts_at <= CASE b.kind WHEN 'closure' THEN ? ELSE ? END
-    ORDER BY b.kind = 'campus', b.starts_at, b.bulletin_id
+    ORDER BY b.bulletin_id DESC
   `).all(now, now + previewWindowMs, now).map(item => ({
     id: item.bulletin_id,
     text: item.kind === 'closure'
       ? `${item.venue_name}可能暫停開放（${displayTaipeiMinute(item.starts_at)} ～ ${displayTaipeiMinute(item.ends_at)}）：${item.message}`
-      : `校園資訊：${item.message}`,
+      : item.message,
     endsAt: item.ends_at,
   }));
 }
@@ -24,7 +24,7 @@ function publicBulletins(now = Date.now()) {
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {
   const items = db.prepare(`
     SELECT b.*, v.name AS venue_name FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
-    WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.starts_at DESC
+    WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.bulletin_id DESC
   `).all(Date.now());
   const venues = db.prepare('SELECT venue_id, name FROM venues ORDER BY venue_id').all();
   res.status(status).render('staff/bulletins', {

@@ -5,12 +5,36 @@
   const pause = document.getElementById('bulletin-pause');
   const next = document.getElementById('bulletin-next');
   const position = document.getElementById('bulletin-position');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let index = 0;
   let timer;
-  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let paused = reducedMotion.matches;
   let entries = Array.from(list.children, item => ({
     id: Number(item.dataset.id), text: item.textContent, endsAt: Number(item.dataset.endsAt),
   }));
+
+  function showMessage(text) {
+    const previous = list.querySelector('.bulletin-current');
+    if (previous?.textContent === text) return;
+
+    const item = document.createElement('li');
+    item.className = 'bulletin-current';
+    item.textContent = text;
+    const slide = previous && !reducedMotion.matches;
+    list.classList.toggle('is-sliding', Boolean(slide));
+    if (!slide) {
+      list.replaceChildren(item);
+      return;
+    }
+
+    previous.className = 'bulletin-outgoing';
+    previous.setAttribute('aria-hidden', 'true');
+    list.replaceChildren(previous, item);
+    previous.addEventListener('animationend', () => {
+      previous.remove();
+      list.classList.remove('is-sliding');
+    }, { once: true });
+  }
 
   function render(advance = false) {
     clearTimeout(timer);
@@ -20,13 +44,12 @@
     controls.hidden = active.length < 2;
     pause.textContent = paused ? '繼續輪播' : '暫停輪播';
     if (!active.length) {
+      list.classList.remove('is-sliding');
       list.replaceChildren();
       return;
     }
     index = (index + Number(advance)) % active.length;
-    const item = document.createElement('li');
-    item.textContent = active[index].text;
-    list.replaceChildren(item);
+    showMessage(active[index].text);
     position.textContent = (index + 1) + ' / ' + active.length;
 
     const nextExpiry = Math.min(...active.map(entry => entry.endsAt)) - now;

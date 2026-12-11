@@ -110,7 +110,10 @@ test('ticker shows scheduled closure previews and only active campus notices', a
   assert.equal(publicBulletins(now - 8 * day).length, 0);
   assert.equal(publicBulletins(now).length, 1);
   assert.match(publicBulletins(now)[0].text, /羽球場可能暫停開放/);
-  assert.equal(publicBulletins(now + 1.5 * day).length, 2);
+  const [latest, older] = publicBulletins(now + 1.5 * day);
+  assert.ok(latest.id > older.id);
+  assert.equal(latest.text, '運動週');
+  assert.match(older.text, /羽球場可能暫停開放/);
   assert.equal(publicBulletins(now + 4 * day).length, 0);
   const id = publicBulletins(now)[0].id;
   assert.equal((await request(path, staff, { ...future, id, message: '更新施工說明' })).status, 303);
