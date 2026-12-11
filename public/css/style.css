@@ -149,9 +149,14 @@
   border-left-color: #c2410c;
   background: #fff4ed;
 }
+#dashboard-bulletins[data-kind="capacity"] {
+  border-left-color: #d97706;
+  background: #fffbeb;
+}
 .bulletin-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .bulletin-heading h2 { margin: 0; color: var(--brand-deep); font-weight: 700; }
 #dashboard-bulletins[data-kind="closure"] .bulletin-heading h2 { color: #9a3412; }
+#dashboard-bulletins[data-kind="capacity"] .bulletin-heading h2 { color: #92400e; }
 .bulletin-level {
   display: inline-block;
   padding: 1px 8px;
@@ -164,6 +169,10 @@
 #dashboard-bulletins[data-kind="closure"] .bulletin-level {
   background: #ffedd5;
   color: #9a3412;
+}
+#dashboard-bulletins[data-kind="capacity"] .bulletin-level {
+  background: #fef3c7;
+  color: #92400e;
 }
 .bulletin-controls {
   margin-inline-start: auto;
@@ -195,6 +204,10 @@
 #dashboard-bulletins[data-kind="closure"] .bulletin-controls button {
   border-color: rgba(154, 52, 18, .25);
   color: #9a3412;
+}
+#dashboard-bulletins[data-kind="capacity"] .bulletin-controls button {
+  border-color: rgba(146, 64, 14, .25);
+  color: #92400e;
 }
 #bulletin-items { list-style: none; padding: 0; margin: 4px 0 0; font-size: 16px; }
 #bulletin-items[tabindex="0"] { touch-action: pan-y pinch-zoom; user-select: none; cursor: grab; }

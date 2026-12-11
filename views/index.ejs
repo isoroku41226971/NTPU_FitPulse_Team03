@@ -1,9 +1,10 @@
 <%- include('partials/header') %>
 
+<% const bulletinLevels = { closure: '緊急休館', capacity: '容量調整', venue: '場地公告', campus: '一般資訊' }; %>
 <section id="dashboard-bulletins" data-kind="<%= bulletins[0]?.kind || 'campus' %>" aria-labelledby="bulletin-title" <%= bulletins.length ? '' : 'hidden' %>>
   <div class="bulletin-heading">
     <h2 id="bulletin-title">最新公告</h2>
-    <span id="bulletin-level" class="bulletin-level"><%= bulletins[0]?.kind === 'closure' ? '緊急休館' : '一般資訊' %></span>
+    <span id="bulletin-level" class="bulletin-level"><%= bulletinLevels[bulletins[0]?.kind] || '一般資訊' %></span>
     <% if (locals.currentUser?.role === 'staff') { %><a href="/staff/bulletins">管理公告</a><% } %>
     <div id="bulletin-controls" class="bulletin-controls" <%= bulletins.length < 2 ? 'hidden' : '' %>>
       <span id="bulletin-position" class="bulletin-position">1 / <%= Math.max(bulletins.length, 1) %></span>
@@ -14,7 +15,7 @@
   </div>
   <ul id="bulletin-items" aria-description="可左右滑動，或按左右方向鍵切換公告">
     <% for (const item of bulletins) { %>
-      <li data-id="<%= item.id %>" data-kind="<%= item.kind %>" data-ends-at="<%= item.endsAt %>"><%= item.text %></li>
+      <li data-id="<%= item.id %>" data-kind="<%= item.kind %>" data-ends-at="<%= item.endsAt ?? '' %>"><%= item.text %></li>
     <% } %>
   </ul>
 </section>
