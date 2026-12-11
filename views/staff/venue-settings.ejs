@@ -1,10 +1,17 @@
-<h2 id="capacity">臨時容量</h2>
-<p>輸入臨時上限，留空可恢復原容量。</p>
+<h2 id="capacity">臨時容量（部分維修定時降容）</h2>
+<p>輸入臨時上限，留空可恢復原容量。選填「自動恢復時間」後，時間一到將自動恢復原容量。</p>
 <div class="operations-grid">
   <% for (const venue of venues) { %>
     <form class="report-form" method="post" action="/staff/venues/<%= venue.venue_id %>/capacity">
       <label for="limit-<%= venue.venue_id %>"><%= venue.name %>（原容量 <%= venue.standard_capacity %> 人）</label>
       <input id="limit-<%= venue.venue_id %>" name="temporary_capacity" type="number" min="1" max="<%= venue.standard_capacity %>" value="<%= venue.temporary_capacity %>">
+      <label for="limit-reason-<%= venue.venue_id %>">維修／降容原因（選填，最多 120 字）</label>
+      <input id="limit-reason-<%= venue.venue_id %>" name="temporary_capacity_reason" type="text" maxlength="120" placeholder="例如：兩面羽球場維修" value="<%= venue.temporary_capacity_reason || '' %>">
+      <label for="limit-until-<%= venue.venue_id %>">自動恢復時間（選填，台灣時間）</label>
+      <input id="limit-until-<%= venue.venue_id %>" name="temporary_capacity_until" type="datetime-local" value="<%= venue.temporary_capacity_until ? taipeiMinute(venue.temporary_capacity_until) : '' %>">
+      <% if (venue.temporary_capacity !== null) { %>
+        <p class="muted">目前暫降為 <%= venue.temporary_capacity %> 人<%= venue.temporary_capacity_reason ? '（' + venue.temporary_capacity_reason + '）' : '' %><%= venue.temporary_capacity_until_label ? ' · 預計 ' + venue.temporary_capacity_until_label + ' 自動恢復' : '' %></p>
+      <% } %>
       <button class="btn" type="submit">儲存臨時容量</button>
     </form>
   <% } %>

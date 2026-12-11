@@ -9,13 +9,13 @@
   let timer;
   let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let entries = Array.from(list.children, item => ({
-    id: Number(item.dataset.id), text: item.textContent, endsAt: Number(item.dataset.endsAt),
+    id: Number(item.dataset.id), text: item.textContent, endsAt: item.dataset.endsAt ? Number(item.dataset.endsAt) : null,
   }));
 
   function render(advance = false) {
     clearTimeout(timer);
     const now = Date.now();
-    const active = entries.filter(entry => entry.endsAt > now);
+    const active = entries.filter(entry => !entry.endsAt || entry.endsAt > now);
     region.hidden = !active.length;
     controls.hidden = active.length < 2;
     pause.textContent = paused ? '繼續輪播' : '暫停輪播';
@@ -29,10 +29,13 @@
     list.replaceChildren(item);
     position.textContent = (index + 1) + ' / ' + active.length;
 
-    const nextExpiry = Math.min(...active.map(entry => entry.endsAt)) - now;
+    const expiries = active.filter(entry => entry.endsAt).map(entry => entry.endsAt - now);
+    const nextExpiry = expiries.length ? Math.min(...expiries) : Infinity;
     const rotate = !paused && active.length > 1;
-    timer = setTimeout(() => render(rotate && nextExpiry > 6000),
-      Math.min(nextExpiry, rotate ? 6000 : 2147483647));
+    if (rotate || Number.isFinite(nextExpiry)) {
+      timer = setTimeout(() => render(rotate && nextExpiry > 6000),
+        Math.min(nextExpiry, rotate ? 6000 : 2147483647));
+    }
   }
 
   pause.addEventListener('click', () => {

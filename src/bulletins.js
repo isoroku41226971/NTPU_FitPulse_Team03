@@ -1,12 +1,29 @@
 const express = require('express');
 const { db } = require('./db');
 const { parseTaipeiMinute, taipeiMinute, displayTaipeiMinute } = require('./taipei-time');
+const { expireTemporaryCapacities } = require('./venues');
 
 const staffBulletins = express.Router();
 const previewWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 function publicBulletins(now = Date.now()) {
-  return db.prepare(`
+  expireTemporaryCapacities(now);
+  const capacityNotices = db.prepare(`
+    SELECT venue_id, name, capacity, temporary_capacity, temporary_capacity_until, temporary_capacity_reason
+    FROM venues
+    WHERE temporary_capacity IS NOT NULL
+    ORDER BY venue_id
+  `).all().map(item => {
+    const reasonPart = item.temporary_capacity_reason ? `（${item.temporary_capacity_reason}）` : '';
+    const untilPart = item.temporary_capacity_until ? `，預計 ${displayTaipeiMinute(item.temporary_capacity_until)} 自動恢復` : '';
+    return {
+      id: -2000 - item.venue_id,
+      text: `${item.name}臨時容量調整為 ${item.temporary_capacity} 人（原容量 ${item.capacity} 人）${reasonPart}${untilPart}`,
+      endsAt: item.temporary_capacity_until ?? null,
+    };
+  });
+
+  const scheduled = db.prepare(`
     SELECT b.bulletin_id, b.kind, b.message, b.starts_at, b.ends_at, v.name AS venue_name
     FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
     WHERE b.withdrawn_at IS NULL AND b.ends_at > ?
@@ -19,6 +36,8 @@ function publicBulletins(now = Date.now()) {
       : `校園資訊：${item.message}`,
     endsAt: item.ends_at,
   }));
+
+  return [...capacityNotices, ...scheduled];
 }
 
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {

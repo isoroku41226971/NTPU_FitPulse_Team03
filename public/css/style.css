@@ -48,6 +48,36 @@
 .operations-grid .report-form { min-width: 0; }
 .operations-grid h3 { margin: 0; }
 .venue-announcement, .venue-report-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.venue-maintenance-note {
+  margin: 6px 0 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  font-weight: 600;
+}
+.venue-maintenance-note[hidden] { display: none; }
+.closing-clearance {
+  margin: 20px 0 24px;
+  padding: 18px 20px;
+  border-radius: 8px;
+  background: var(--grey-fill);
+}
+.closing-clearance-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.closing-clearance-header h2, .closing-clearance-header p, .closing-clearance-header form { margin: 0; }
+.clearance-banner {
+  background: #fff4ed;
+  border-left: 4px solid #c2410c;
+  color: #9a3412;
+}
 .report-photo { display: block; max-width: min(100%, 400px); max-height: 300px; object-fit: contain; }
 #dashboard-bulletins {
   margin-top: 24px;

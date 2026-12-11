@@ -4,7 +4,7 @@
   <h2>場館與校園訊息</h2>
   <ul id="bulletin-items">
     <% for (const item of bulletins) { %>
-      <li data-id="<%= item.id %>" data-ends-at="<%= item.endsAt %>"><%= item.text %></li>
+      <li data-id="<%= item.id %>" data-ends-at="<%= item.endsAt ?? '' %>"><%= item.text %></li>
     <% } %>
   </ul>
   <div id="bulletin-controls" hidden>
@@ -36,6 +36,7 @@
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
         <% if (venue.venue_id === 2) { %><a href="#chongyue-hours">查看崇越館開放時段</a><% } %>
         <p class="venue-admission"><%= venue.admission %></p>
+        <p class="venue-maintenance-note" data-restore-at="<%= venue.temporary_capacity_until || '' %>" <%= venue.temporary_capacity_label ? '' : 'hidden' %>><%= venue.temporary_capacity_label || '' %></p>
         <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
         <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
         <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">

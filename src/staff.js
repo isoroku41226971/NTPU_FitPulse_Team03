@@ -2,12 +2,12 @@
 // check (FP-15) in front of this router, so every route here needs a staff login.
 // Includes staff check-out (FP-21).
 const express = require('express');
-const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity } = require('./venues');
+const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity, closeAllOpenVenues } = require('./venues');
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
-const { parseTaipeiMinute } = require('./taipei-time');
+const { parseTaipeiMinute, taipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
 const { staffBulletins } = require('./bulletins');
 
@@ -23,13 +23,21 @@ function parseId(value) {
 }
 
 // `values` keeps the staff member's choices when the page is shown again with an error.
-function renderDesk(res, { status = 200, message = null, error = null, values = {} } = {}) {
+function renderDesk(res, { status = 200, message = null, error = null, values = {}, clearanceMode = false } = {}) {
+  const venues = listVenues();
+  const openVisits = listOpenVisits();
+  const closedVenueIds = new Set(venues.filter(venue => venue.availability !== '開放中').map(venue => venue.venue_id));
+  const clearanceVisits = openVisits.filter(visit => closedVenueIds.has(visit.venue_id));
   res.status(status).render('staff/index', {
     title: '櫃台專區',
-    venues: listVenues(),
+    venues,
     availabilityOptions,
     students: listStudents(),
-    openVisits: listOpenVisits(),
+    openVisits,
+    clearanceVisits,
+    hasClosedVenues: closedVenueIds.size > 0,
+    clearanceMode,
+    taipeiMinute,
     reportCount: pendingReportCount(),
     message,
     error,
@@ -39,18 +47,27 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
 
 // Front-desk page: check-in form, headcount per venue and who is inside now.
 router.get('/', (req, res) => {
+  const clearanceMode = req.query.clearance === '1';
   const checkedOutId = parseId(req.query.checked_out);
   const checkedOut = checkedOutId && getVisit(checkedOutId);
   if (checkedOut?.checked_out_at) {
     return renderDesk(res, {
+      clearanceMode,
       message: `已為 ${checkedOut.display_name}（${checkedOut.username}）check-out 離開${checkedOut.venue_name}，離場時間：${checkedOut.checked_out_at}`,
     });
   }
   const visitId = parseId(req.query.checked_in);
   const visit = visitId && getVisit(visitId);
   renderDesk(res, {
+    clearanceMode,
     message: visit ? `已為 ${visit.display_name}（${visit.username}）check-in 到${visit.venue_name}` : null,
   });
+});
+
+router.post('/closing/start', (req, res) => {
+  closeAllOpenVenues();
+  notifyVenuesChanged();
+  res.redirect(303, '/staff?clearance=1#closing-clearance');
 });
 
 // Check a student in. Success redirects (303) so a refresh does not check in again.
@@ -70,7 +87,23 @@ router.post('/venues/:id/capacity', (req, res) => {
   const id = parseId(req.params.id);
   const raw = req.body?.temporary_capacity;
   const limit = raw === '' ? null : parseId(raw);
-  if (!id || limit === undefined || !setTemporaryCapacity(id, limit)) {
+  const reasonRaw = typeof req.body?.temporary_capacity_reason === 'string'
+    ? req.body.temporary_capacity_reason.trim()
+    : '';
+  const untilRaw = typeof req.body?.temporary_capacity_until === 'string'
+    ? req.body.temporary_capacity_until.trim()
+    : '';
+  let until = null;
+  if (limit !== null && untilRaw) {
+    until = parseTaipeiMinute(untilRaw);
+    if (!until || until <= Date.now()) {
+      return renderDesk(res, { status: 400, error: '自動恢復時間須為未來的有效台灣時間。' });
+    }
+  }
+  if (limit !== null && reasonRaw.length > 120) {
+    return renderDesk(res, { status: 400, error: '降容原因不可超過 120 字。' });
+  }
+  if (!id || limit === undefined || !setTemporaryCapacity(id, limit, { until, reason: reasonRaw })) {
     return renderDesk(res, { status: 400, error: '臨時容量須為 1 到原容量之間的整數。留空可恢復原容量。' });
   }
   notifyVenuesChanged();
@@ -143,7 +176,8 @@ router.post('/check-out', (req, res) => {
   if (result.error === 'not-inside') {
     return renderDesk(res, { status: 409, error: '學生不在場內或此筆紀錄已 check-out，請確認目前場內名單' });
   }
-  res.redirect(303, '/staff?checked_out=' + result.visit.visit_id);
+  const suffix = req.body?.return_to === 'clearance' ? '&clearance=1#closing-clearance' : '';
+  res.redirect(303, '/staff?checked_out=' + result.visit.visit_id + suffix);
 });
 
 module.exports = router;

@@ -37,6 +37,13 @@
       const expiry = Number(announcement.dataset.expiresAt);
       announcement.hidden = expiry <= now || !announcement.textContent.trim();
       if (!announcement.hidden) nextExpiry = Math.min(nextExpiry, expiry);
+      const maintenance = card.querySelector('.venue-maintenance-note');
+      if (maintenance) {
+        const restoreAt = Number(maintenance.dataset.restoreAt);
+        const expired = restoreAt && restoreAt <= now;
+        maintenance.hidden = expired || !maintenance.textContent.trim();
+        if (!maintenance.hidden && restoreAt) nextExpiry = Math.min(nextExpiry, restoreAt);
+      }
     }
     if (Number.isFinite(nextExpiry)) {
       expiryTimer = setTimeout(updateAnnouncementVisibility, Math.min(nextExpiry - now, 2147483647));
@@ -78,6 +85,11 @@
 
     card.querySelector('.crowd-label').textContent = venue.label;
     card.querySelector('.venue-admission').textContent = venue.admission;
+    const maintenance = card.querySelector('.venue-maintenance-note');
+    if (maintenance) {
+      maintenance.dataset.restoreAt = venue.temporary_capacity_until || '';
+      maintenance.textContent = venue.temporary_capacity_label || '';
+    }
     const changed = card.querySelector('.venue-changed');
     changed.hidden = !venue.availability_changed_label;
     changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';

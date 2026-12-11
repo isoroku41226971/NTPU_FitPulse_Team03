@@ -73,6 +73,12 @@ db.transaction(() => {
       CHECK (temporary_capacity IS NULL OR
         (typeof(temporary_capacity) = 'integer' AND temporary_capacity BETWEEN 1 AND capacity))`);
   }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN temporary_capacity_until INTEGER');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity_reason')) {
+    db.exec('ALTER TABLE venues ADD COLUMN temporary_capacity_reason TEXT');
+  }
 }).immediate();
 
 db.exec(`

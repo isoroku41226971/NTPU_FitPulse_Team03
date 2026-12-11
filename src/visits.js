@@ -3,6 +3,7 @@
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
+const { expireTemporaryCapacities } = require('./venues');
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -42,7 +43,8 @@ function getVisit(visitId) {
 
 // Runs as one write transaction. Throwing inside it rolls everything back, so a
 // rejected check-in never leaves a visit row or a changed count behind.
-const checkInTransaction = db.transaction((username, venueId) => {
+const checkInTransaction = db.transaction((username, venueId, now = Date.now()) => {
+  expireTemporaryCapacities(now);
   const user = db
     .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')
     .get(username);
@@ -78,8 +80,8 @@ const checkInTransaction = db.transaction((username, venueId) => {
 // count and gets 'full'. With an ordinary (deferred) transaction it would read the old
 // count and then fail with SQLITE_BUSY, a 500 page for the staff.
 // test/concurrency.test.js checks this with real parallel connections.
-function checkIn(username, venueId) {
-  const result = checkInTransaction.immediate(username, venueId);
+function checkIn(username, venueId, now = Date.now()) {
+  const result = checkInTransaction.immediate(username, venueId, now);
   // After the commit: push the new headcount to open dashboards (FP-23).
   if (result.visit) notifyVenuesChanged();
   return result;
