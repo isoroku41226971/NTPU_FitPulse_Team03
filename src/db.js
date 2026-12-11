@@ -57,4 +57,10 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
 `);
 
+// Upgrade existing FP-5 databases in place, preserving counts and visits.
+if (!db.pragma('table_info(venues)').some(column => column.name === 'availability')) {
+  db.exec(`ALTER TABLE venues ADD COLUMN availability TEXT NOT NULL DEFAULT '開放中'
+    CHECK (availability IN ('開放中', '課程使用中', '維護中'))`);
+}
+
 module.exports = { db, DB_PATH };

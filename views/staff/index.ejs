@@ -35,6 +35,19 @@
   </div>
 </form>
 
+<h2 id="availability">場地開放狀態</h2>
+<% for (const venue of venues) { %>
+  <form method="post" action="/staff/venues/<%= venue.venue_id %>/availability">
+    <label for="availability-<%= venue.venue_id %>"><%= venue.name %></label>
+    <select id="availability-<%= venue.venue_id %>" name="availability">
+      <% for (const option of availabilityOptions) { %>
+        <option <%= option === venue.availability ? 'selected' : '' %>><%= option %></option>
+      <% } %>
+    </select>
+    <button type="submit" aria-label="儲存<%= venue.name %>開放狀態">儲存</button>
+  </form>
+<% } %>
+
 <h2>目前場內（<%= openVisits.length %> 人）</h2>
 <% if (openVisits.length === 0) { %>
   <p class="muted">目前沒有人在場內。</p>
