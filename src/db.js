@@ -100,6 +100,14 @@ db.transaction(() => {
   if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
     db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');
   }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'status')) {
+    db.exec(`ALTER TABLE venue_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (status IN ('pending', 'in_progress', 'resolved'))`);
+  }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'staff_note')) {
+    db.exec("ALTER TABLE venue_reports ADD COLUMN staff_note TEXT NOT NULL DEFAULT ''");
+  }
+  db.exec("UPDATE venue_reports SET status = 'resolved' WHERE resolved_at IS NOT NULL AND status <> 'resolved'");
 }).immediate();
 
 db.exec(`

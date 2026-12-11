@@ -52,7 +52,13 @@
 
 <%- include('venue-settings') %>
 
+<% const overstayCount = openVisits.filter(visit => visit.is_overstay).length; %>
 <h2>目前場內（<%= openVisits.length %> 人）</h2>
+<% if (overstayCount > 0) { %>
+  <div class="notice notice-overstay" role="status">
+    目前有 <strong><%= overstayCount %></strong> 位學生在場超過 2 小時，請確認是否忘記辦理 check-out。
+  </div>
+<% } %>
 <% if (openVisits.length === 0) { %>
   <p class="muted">目前沒有人在場內。</p>
 <% } else { %>
@@ -63,15 +69,22 @@
           <th scope="col">學生</th>
           <th scope="col">場地</th>
           <th scope="col">Check-in 時間</th>
+          <th scope="col">停留時長</th>
           <th scope="col">離場</th>
         </tr>
       </thead>
       <tbody>
         <% for (const visit of openVisits) { %>
-          <tr data-visit-id="<%= visit.visit_id %>">
+          <tr data-visit-id="<%= visit.visit_id %>" class="<%= visit.is_overstay ? 'visit-overstay' : '' %>">
             <td><%= visit.display_name %>（<%= visit.username %>）</td>
             <td><%= visit.venue_name %></td>
             <td><%= visit.checked_in_at %></td>
+            <td class="visit-stay-cell">
+              <span class="visit-stay-label"><%= visit.stay_label %></span>
+              <% if (visit.is_overstay) { %>
+                <span class="overstay-badge" role="status">逾時提醒 · 請確認是否忘記 check-out</span>
+              <% } %>
+            </td>
             <td>
               <form method="post" action="/staff/check-out">
                 <input type="hidden" name="visit_id" value="<%= visit.visit_id %>">

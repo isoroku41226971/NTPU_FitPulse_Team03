@@ -80,6 +80,14 @@ studentReports.use((error, req, res, next) => {
   renderReportForm(res, { status: 413, error: '照片太大，請改用不超過 2 MB 的 JPG 或 PNG。' });
 });
 
+const reportStatuses = [
+  { value: 'pending', label: '待處理' },
+  { value: 'in_progress', label: '處理中' },
+  { value: 'resolved', label: '已解決' },
+];
+const validStatusValues = new Set(reportStatuses.map(item => item.value));
+const statusLabels = Object.fromEntries(reportStatuses.map(item => [item.value, item.label]));
+
 function pendingReportCount() {
   return db.prepare('SELECT COUNT(*) AS count FROM venue_reports WHERE resolved_at IS NULL AND merged_into IS NULL').get().count;
 }
@@ -89,16 +97,49 @@ staffReports.get('/pending-count', (req, res) => {
 });
 
 staffReports.get('/', (req, res) => {
-  const reports = db.prepare(`
+  const venueFilter = typeof req.query.venue_id === 'string' && /^[1-9]\d*$/.test(req.query.venue_id)
+    ? Number(req.query.venue_id)
+    : null;
+  const statusFilter = typeof req.query.status === 'string' && validStatusValues.has(req.query.status)
+    ? req.query.status
+    : 'all';
+
+  const allReports = db.prepare(`
     SELECT r.report_id, r.venue_id, r.category, r.message, r.created_at, r.resolved_at,
-           r.merged_into, v.name AS venue_name, u.display_name,
+           r.merged_into, r.status, r.staff_note, v.name AS venue_name, u.display_name,
            EXISTS (SELECT 1 FROM venue_report_photos p WHERE p.report_id = r.report_id) AS has_photo
     FROM venue_reports r
     JOIN venues v ON v.venue_id = r.venue_id
     JOIN users u ON u.user_id = r.user_id
-    ORDER BY r.resolved_at IS NOT NULL, r.report_id DESC
-  `).all();
-  res.set('Cache-Control', 'no-store').render('staff/reports', { title: '場地問題回報', reports });
+    ORDER BY r.resolved_at IS NOT NULL, r.status = 'pending' DESC, r.report_id DESC
+  `).all().map(row => {
+    const normalizedStatus = row.resolved_at ? 'resolved' : (validStatusValues.has(row.status) ? row.status : 'pending');
+    return { ...row, status: normalizedStatus, status_label: statusLabels[normalizedStatus] };
+  });
+
+  const rootReports = allReports.filter(report => !report.merged_into);
+  const statusCounts = {
+    all: rootReports.length,
+    pending: rootReports.filter(report => report.status === 'pending').length,
+    in_progress: rootReports.filter(report => report.status === 'in_progress').length,
+    resolved: rootReports.filter(report => report.status === 'resolved').length,
+  };
+
+  const reports = allReports.filter(report => {
+    if (venueFilter !== null && report.venue_id !== venueFilter) return false;
+    if (statusFilter !== 'all' && report.status !== statusFilter) return false;
+    return true;
+  });
+
+  res.set('Cache-Control', 'no-store').render('staff/reports', {
+    title: '場地問題回報',
+    reports,
+    allReports,
+    venues: listVenues(),
+    reportStatuses,
+    statusCounts,
+    filters: { venueId: venueFilter, status: statusFilter },
+  });
 });
 
 function reportId(value) {
@@ -132,12 +173,50 @@ staffReports.post('/:id/merge', (req, res) => {
   res.redirect(303, '/staff/reports');
 });
 
+const updateReportState = db.transaction((id, status, note) => {
+  const report = db.prepare('SELECT 1 FROM venue_reports WHERE report_id = ? AND merged_into IS NULL').get(id);
+  if (!report) return false;
+  if (status === 'resolved') {
+    db.prepare(`
+      UPDATE venue_reports
+      SET status = 'resolved',
+          resolved_at = COALESCE(resolved_at, CURRENT_TIMESTAMP),
+          staff_note = CASE WHEN report_id = ? THEN ? ELSE staff_note END
+      WHERE report_id = ? OR merged_into = ?
+    `).run(id, note, id, id);
+  } else {
+    db.prepare(`
+      UPDATE venue_reports
+      SET status = ?,
+          resolved_at = NULL,
+          staff_note = CASE WHEN report_id = ? THEN ? ELSE staff_note END
+      WHERE report_id = ? OR merged_into = ?
+    `).run(status, id, note, id, id);
+  }
+  return true;
+});
+
+staffReports.post('/:id/update', (req, res) => {
+  const id = reportId(req.params.id);
+  const status = typeof req.body?.status === 'string' ? req.body.status : '';
+  const note = typeof req.body?.staff_note === 'string' ? req.body.staff_note.trim() : '';
+  if (!validStatusValues.has(status) || note.length > 400) {
+    return res.status(400).send('請選擇有效的處理狀態，且處理備註不可超過 400 字。');
+  }
+  if (!updateReportState.immediate(id, status, note)) return res.sendStatus(404);
+  res.redirect(303, `/staff/reports#report-${id}`);
+});
+
 staffReports.post('/:id/resolve', (req, res) => {
   const id = reportId(req.params.id);
   const report = db.prepare('SELECT 1 FROM venue_reports WHERE report_id = ? AND merged_into IS NULL').get(id);
   if (!report) return res.sendStatus(404);
-  db.prepare('UPDATE venue_reports SET resolved_at = CURRENT_TIMESTAMP WHERE (report_id = ? OR merged_into = ?) AND resolved_at IS NULL').run(id, id);
+  db.prepare(`
+    UPDATE venue_reports
+    SET status = 'resolved', resolved_at = COALESCE(resolved_at, CURRENT_TIMESTAMP)
+    WHERE (report_id = ? OR merged_into = ?)
+  `).run(id, id);
   res.redirect(303, '/staff/reports');
 });
 
-module.exports = { studentReports, staffReports, pendingReportCount };
+module.exports = { studentReports, staffReports, pendingReportCount, reportStatuses };

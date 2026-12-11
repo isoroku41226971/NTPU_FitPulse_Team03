@@ -11,11 +11,22 @@ function listStudents() {
     .all();
 }
 
+const OVERSTAY_MINUTES = 120;
+
+function formatStayDuration(minutes) {
+  const mins = Math.max(0, Math.floor(Number(minutes) || 0));
+  if (mins < 60) return `已入場 ${mins} 分鐘`;
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem === 0 ? `已入場 ${hours} 小時` : `已入場 ${hours} 小時 ${rem} 分`;
+}
+
 // Everyone who is inside a venue right now (checked_out_at IS NULL), newest first.
 function listOpenVisits() {
   return db
     .prepare(`
       SELECT v.visit_id, v.user_id, v.venue_id, v.checked_in_at,
+             CAST((julianday('now', 'localtime') - julianday(v.checked_in_at)) * 1440 AS INTEGER) AS stay_minutes,
              u.username, u.display_name, n.name AS venue_name
       FROM visits v
       JOIN users u ON u.user_id = v.user_id
@@ -23,7 +34,16 @@ function listOpenVisits() {
       WHERE v.checked_out_at IS NULL
       ORDER BY v.visit_id DESC
     `)
-    .all();
+    .all()
+    .map(row => {
+      const stayMinutes = Math.max(0, Number(row.stay_minutes) || 0);
+      return {
+        ...row,
+        stay_minutes: stayMinutes,
+        stay_label: formatStayDuration(stayMinutes),
+        is_overstay: stayMinutes >= OVERSTAY_MINUTES,
+      };
+    });
 }
 
 // One visit with the student's and the venue's names, or undefined.
@@ -107,4 +127,12 @@ function checkOut(visitId) {
   return result;
 }
 
-module.exports = { listStudents, listOpenVisits, getVisit, checkIn, checkOut };
+module.exports = {
+  OVERSTAY_MINUTES,
+  formatStayDuration,
+  listStudents,
+  listOpenVisits,
+  getVisit,
+  checkIn,
+  checkOut,
+};
