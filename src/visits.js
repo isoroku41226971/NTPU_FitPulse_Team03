@@ -4,6 +4,10 @@
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 
+// Fair use (design rule, Sprint 2): each student can check in at most 3 times per
+// day, across all venues. Every check-in counts, so a check-out gives nothing back.
+const DAILY_CHECK_IN_LIMIT = 3;
+
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
   return db
@@ -64,6 +68,16 @@ const checkInTransaction = db.transaction((username, venueId) => {
     .get(user.user_id);
   if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
 
+  // "Today" is the server's local date, the same clock that fills checked_in_at,
+  // so the count starts again at local midnight.
+  const { used } = db
+    .prepare(`SELECT COUNT(*) AS used FROM visits
+      WHERE user_id = ? AND date(checked_in_at) = date('now', 'localtime')`)
+    .get(user.user_id);
+  if (used >= DAILY_CHECK_IN_LIMIT) {
+    return { error: 'daily-limit', user, venue, used, limit: DAILY_CHECK_IN_LIMIT };
+  }
+
   if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
   db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
@@ -71,8 +85,8 @@ const checkInTransaction = db.transaction((username, venueId) => {
 });
 
 // Check a student in to a venue. Returns { visit } on success, or { error } with
-// 'unknown-student', 'unknown-venue', 'closed', 'already-inside' or 'full'. Nothing is
-// saved on error.
+// 'unknown-student', 'unknown-venue', 'closed', 'already-inside', 'daily-limit' or
+// 'full'. Nothing is saved on error.
 // Last place (FP-25, S6): `immediate` takes the write lock before the capacity is read.
 // A second check-in from another connection waits for that lock, then reads the new
 // count and gets 'full'. With an ordinary (deferred) transaction it would read the old
@@ -107,4 +121,4 @@ function checkOut(visitId) {
   return result;
 }
 
-module.exports = { listStudents, listOpenVisits, getVisit, checkIn, checkOut };
+module.exports = { DAILY_CHECK_IN_LIMIT, listStudents, listOpenVisits, getVisit, checkIn, checkOut };

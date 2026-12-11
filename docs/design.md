@@ -36,7 +36,7 @@ Agreed by the PO on 2026-12-10. Stories in Jira (key `FP`) refer to these rules 
 2. When someone checks out, the freed place is **held for the first person on the waitlist**, who gets an in-app notification. Nobody else can use a held place.
 3. The notified student has 10 minutes to check in at the front desk; after that the hold passes to the next person.
 4. Expiry is checked whenever the venue is viewed or changed (no background scheduler), so tests can use a fake clock.
-5. Each student can check in at most **3 times per day**.
+5. Each student can check in at most **3 times per day**, counted across all venues. A day is the server's local calendar date of `visits.checked_in_at`, so the count starts again at midnight. Every successful check-in uses one; checking out does not give it back, and a rejected check-in uses none.
 
 ## Dashboard
 
