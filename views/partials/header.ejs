@@ -17,7 +17,13 @@
       <a href="/">首頁</a>
       <% const currentUser = locals.currentUser; %>
       <% if (currentUser && currentUser.role === 'staff') { %>
-        <a href="/staff">櫃台專區</a>
+        <% if (locals.staffSection) { %>
+          <button id="staff-drawer-trigger" type="button" aria-controls="staff-drawer" aria-expanded="false" aria-haspopup="dialog">
+            <span aria-hidden="true">☰</span> 櫃台選單
+          </button>
+        <% } else { %>
+          <a href="/staff">櫃台專區</a>
+        <% } %>
       <% } %>
       <% if (currentUser && currentUser.role === 'student') { %>
         <a href="/reports">回報場地問題</a>
@@ -32,4 +38,5 @@
       <% } %>
     </nav>
   </header>
+  <% if (locals.staffSection) { %><%- include('staff-drawer') %><% } %>
   <main class="container">

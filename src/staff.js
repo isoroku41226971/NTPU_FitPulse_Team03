@@ -13,6 +13,10 @@ const { staffBulletins } = require('./bulletins');
 const { router: peakHours } = require('./peak-hours');
 
 const router = express.Router();
+router.use((req, res, next) => {
+  res.locals.staffSection = req.path.split('/')[1] || 'home';
+  next();
+});
 router.use('/reports', staffReports);
 router.use('/daily-usage', dailyUsage);
 router.use('/bulletins', staffBulletins);
