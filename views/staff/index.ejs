@@ -3,7 +3,7 @@
 <h1>櫃台專區</h1>
 <p class="lead">登入者：<%= currentUser.name %>（<%= currentUser.username %>）</p>
 <p><a href="/staff/reports">場地問題回報</a> <span id="report-notification" data-count="<%= reportCount %>" role="status">（<%= reportCount %> 件待處理）</span></p>
-<p><a href="/staff/bulletins">首頁跑馬燈</a> · <a href="/staff/daily-usage">場地使用日報</a></p>
+<p><a href="/staff/bulletins">首頁跑馬燈</a> · <a href="/staff/daily-usage">場地使用日報</a> · <a href="/staff/peak-hours">尖峰人潮圖</a></p>
 
 <% if (message) { %>
   <div class="notice notice-success" role="status"><%= message %></div>

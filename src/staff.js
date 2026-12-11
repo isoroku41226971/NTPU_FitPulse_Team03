@@ -10,11 +10,13 @@ const { staffReports, pendingReportCount } = require('./reports');
 const { parseTaipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
 const { staffBulletins } = require('./bulletins');
+const { router: peakHours } = require('./peak-hours');
 
 const router = express.Router();
 router.use('/reports', staffReports);
 router.use('/daily-usage', dailyUsage);
 router.use('/bulletins', staffBulletins);
+router.use('/peak-hours', peakHours);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.
 function parseId(value) {

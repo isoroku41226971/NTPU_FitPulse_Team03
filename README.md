@@ -48,6 +48,10 @@ Open http://localhost:3000. To use another port: `PORT=3001 npm start` (PowerShe
 - The database is created automatically at `data/fitpulse.db`. To start fresh, stop the server and delete `data/`.
 - http://localhost:3000/health returns `{"status":"ok"}`.
 
+## Staff peak-hour chart (FP-57)
+
+Run `npm run seed:peak-hours` to populate the previous four complete Taipei calendar weeks with fictional check-in and check-out times. The command replaces only the chart's synthetic history. Sign in as staff and open **尖峰人潮圖** in the staff portal (`/staff/peak-hours`). Select a venue to see average concurrent attendance by weekday and hour. The page shows an empty state before seeding.
+
 ## Project structure
 
 ```

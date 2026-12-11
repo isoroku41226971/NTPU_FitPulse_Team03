@@ -336,6 +336,19 @@ a:hover { color: var(--brand); }
 .report-table tbody th { font-family: var(--font-mono); font-weight: 500; white-space: nowrap; }
 .report-table td { overflow-wrap: anywhere; }
 
+.peak-hours-form, .peak-hours-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.peak-hours-form select { padding: 6px 10px; font: inherit; }
+.peak-hours-key span { padding: 3px 8px; border-radius: 4px; }
+.peak-hours-scroll { border-style: solid; }
+.peak-hours-table { min-width: 29rem; font-variant-numeric: tabular-nums; }
+.peak-hours-table caption { padding: 12px; text-align: left; font-weight: 700; }
+.peak-hours-table th, .peak-hours-table td { text-align: center; }
+.peak-hours-table td { border-left: 1px solid var(--bg); }
+.peak-hours-table thead th:first-child, .peak-hours-table tbody th { position: sticky; left: 0; background: var(--bg); }
+.peak-hours-key [data-band="low"], .peak-hours-table [data-band="low"] { background: #e7f5fb; }
+.peak-hours-key [data-band="medium"], .peak-hours-table [data-band="medium"] { background: #b7e2f3; }
+.peak-hours-key [data-band="high"], .peak-hours-table [data-band="high"] { background: #78c4e3; }
+
 /* ---------- Staff handling page ---------- */
 
 .staff-actions {
