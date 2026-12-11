@@ -26,7 +26,7 @@ Agreed by the PO on 2026-12-10. Stories in Jira (key `FP`) refer to these rules 
 1. Only staff can check people in or out. Students can view the dashboard and join a waitlist.
 2. A student can be inside only one venue at a time.
 3. When a venue is at capacity, check-in is rejected with a message suggesting the waitlist.
-4. The capacity check runs inside a database transaction, so two staff taking the last place at the same time cannot both succeed.
+4. The capacity check runs inside a database transaction, so two staff taking the last place at the same time cannot both succeed. The transaction takes the write lock before reading the count (`BEGIN IMMEDIATE`), so the later check-in waits (up to 5 s) and is then refused as "venue full" instead of failing with a database error. The same applies to a temporary capacity set by staff.
 5. Crowd colour: green below 60 %, yellow 60–90 %, red 90 % and above.
 6. The headcount is stored in `venues.current_count`. Every check-in adds a row to `visits` and adds 1 to `current_count` in the same transaction (check-out fills `checked_out_at` and subtracts 1), so `current_count` always equals the number of visits with `checked_out_at IS NULL`. The database rejects a count above capacity; that error is reported as "venue full".
 

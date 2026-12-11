@@ -87,6 +87,14 @@ refused when the venue is full (the student should join the waitlist) or when th
 already inside a venue. Each check-in inserts a `visits` row and adds 1 to
 `venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
 
+## Last place only once (FP-25)
+
+Check-in reads the count and saves the visit inside one `BEGIN IMMEDIATE` transaction, so
+when two front desks take the last place at the same moment, one succeeds and the other is
+told the venue is full; this also holds for a temporary capacity. `test/concurrency.test.js`
+runs check-ins in parallel from separate database connections (worker threads) to prove it;
+replacing `.immediate` with an ordinary transaction makes those tests fail.
+
 ## Live dashboard updates (FP-23)
 
 The home page opens `GET /events` (Server-Sent Events, no login needed). Each connection
