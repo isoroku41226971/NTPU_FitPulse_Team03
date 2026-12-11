@@ -12,7 +12,11 @@ if (DB_PATH !== ':memory:') {
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
 }
 
-const db = new Database(DB_PATH);
+// timeout: a connection that finds the database locked by another writer waits up
+// to 5 s (better-sqlite3's default, written out here) instead of failing at once.
+// Check-in relies on this: the later of two simultaneous check-ins waits, then
+// sees the new count (FP-25).
+const db = new Database(DB_PATH, { timeout: 5000 });
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 

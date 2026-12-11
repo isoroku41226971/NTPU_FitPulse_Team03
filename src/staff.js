@@ -1,11 +1,11 @@
 // Front-desk routes, mounted at /staff (FP-19 check-in). app.js puts the staff-only
 // check (FP-15) in front of this router, so every route here needs a staff login.
-// Check-out (FP-21) adds its route to this router.
+// Includes staff check-out (FP-21).
 const express = require('express');
 const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity } = require('./venues');
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
-const { listStudents, listOpenVisits, getVisit, checkIn } = require('./visits');
+const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
 const { parseTaipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
@@ -39,6 +39,13 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
 
 // Front-desk page: check-in form, headcount per venue and who is inside now.
 router.get('/', (req, res) => {
+  const checkedOutId = parseId(req.query.checked_out);
+  const checkedOut = checkedOutId && getVisit(checkedOutId);
+  if (checkedOut?.checked_out_at) {
+    return renderDesk(res, {
+      message: `已為 ${checkedOut.display_name}（${checkedOut.username}）check-out 離開${checkedOut.venue_name}，離場時間：${checkedOut.checked_out_at}`,
+    });
+  }
   const visitId = parseId(req.query.checked_in);
   const visit = visitId && getVisit(visitId);
   renderDesk(res, {
@@ -125,6 +132,18 @@ router.post('/check-in', (req, res) => {
     });
   }
   res.redirect(303, '/staff?checked_in=' + result.visit.visit_id);
+});
+
+router.post('/check-out', (req, res) => {
+  const visitId = parseId(req.body?.visit_id);
+  if (!visitId) {
+    return renderDesk(res, { status: 400, error: '請選擇有效的場內紀錄' });
+  }
+  const result = checkOut(visitId);
+  if (result.error === 'not-inside') {
+    return renderDesk(res, { status: 409, error: '學生不在場內或此筆紀錄已 check-out，請確認目前場內名單' });
+  }
+  res.redirect(303, '/staff?checked_out=' + result.visit.visit_id);
 });
 
 module.exports = router;
