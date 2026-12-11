@@ -3,16 +3,37 @@
 <p><a href="/staff">返回櫃台專區</a></p>
 <% if (!reports.length) { %><p>目前沒有回報。</p><% } %>
 <% for (const report of reports) { %>
-  <article class="notice">
+  <article class="notice" id="report-<%= report.report_id %>">
     <h2><%= report.venue_name %> · <%= report.category %></h2>
     <p><%= report.display_name %> · <%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %></p>
     <p class="venue-report-message"><%= report.message %></p>
-    <% if (report.resolved_at) { %>
+    <% if (report.has_photo) { %>
+      <a href="/staff/reports/<%= report.report_id %>/photo">
+        <img class="report-photo" src="/staff/reports/<%= report.report_id %>/photo" alt="回報 #<%= report.report_id %> 的現場照片" loading="lazy">
+      </a>
+    <% } %>
+    <% if (report.merged_into) { %>
+      <p>已併入 <a href="#report-<%= report.merged_into %>">回報 #<%= report.merged_into %></a> · <%= report.resolved_at ? '已處理' : '待處理' %></p>
+    <% } else if (report.resolved_at) { %>
       <p>已處理</p>
     <% } else { %>
       <form method="post" action="/staff/reports/<%= report.report_id %>/resolve">
         <button class="btn" type="submit">標記已處理</button>
       </form>
+      <% const targets = reports.filter(other => other.report_id !== report.report_id && other.venue_id === report.venue_id &&
+        other.category === report.category && !other.merged_into && !other.resolved_at); %>
+      <% if (targets.length) { %>
+        <form method="post" action="/staff/reports/<%= report.report_id %>/merge">
+          <label for="merge-<%= report.report_id %>">將回報 #<%= report.report_id %> 合併到</label>
+          <select id="merge-<%= report.report_id %>" name="target_id" required>
+            <option value="">選擇主回報</option>
+            <% for (const target of targets) { %>
+              <option value="<%= target.report_id %>">#<%= target.report_id %> · <%= target.message.slice(0, 40) %></option>
+            <% } %>
+          </select>
+          <button class="btn" type="submit">合併回報</button>
+        </form>
+      <% } %>
     <% } %>
   </article>
 <% } %>

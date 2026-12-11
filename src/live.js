@@ -5,6 +5,7 @@
 // Check-in and check-out call notifyVenuesChanged() after their transaction commits.
 const express = require('express');
 const { listVenues } = require('./venues');
+const { publicBulletins } = require('./bulletins');
 
 const HEARTBEAT_MS = 25000; // keeps idle connections from being closed by proxies
 const RETRY_MS = 2000; // the browser reconnects 2 s after a dropped connection
@@ -15,14 +16,13 @@ let heartbeat = null;
 // One SSE message: the whole venue list, including crowd colour and label, so the
 // browser never has to repeat the colour thresholds from src/venues.js.
 function venuesMessage() {
-  return `data: ${JSON.stringify({ venues: listVenues() })}\n\n`;
+  return `data: ${JSON.stringify({ venues: listVenues(), bulletins: publicBulletins() })}\n\n`;
 }
 
 function startHeartbeat() {
   if (heartbeat) return;
-  heartbeat = setInterval(() => {
-    for (const res of clients) res.write(': heartbeat\n\n');
-  }, HEARTBEAT_MS);
+  // Refresh scheduled notices even when there are no new check-ins.
+  heartbeat = setInterval(notifyVenuesChanged, HEARTBEAT_MS);
   heartbeat.unref(); // never keeps the process (or a test run) alive on its own
 }
 

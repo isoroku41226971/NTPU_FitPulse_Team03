@@ -78,6 +78,9 @@
 
     card.querySelector('.crowd-label').textContent = venue.label;
     card.querySelector('.venue-admission').textContent = venue.admission;
+    const changed = card.querySelector('.venue-changed');
+    changed.hidden = !venue.availability_changed_label;
+    changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';
     card.dataset.canEnter = String(venue.canEnter);
     const announcement = card.querySelector('.venue-announcement');
     announcement.dataset.expiresAt = venue.announcement_expires_at || '';
@@ -98,6 +101,7 @@
   source.onmessage = event => {
     const data = JSON.parse(event.data);
     data.venues.forEach(updateCard);
+    document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
     applyFilter();
     updateAnnouncementVisibility();
     updateSyncTime();

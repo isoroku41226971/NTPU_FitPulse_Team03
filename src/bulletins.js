@@ -1,0 +1,86 @@
+const express = require('express');
+const { db } = require('./db');
+const { parseTaipeiMinute, taipeiMinute, displayTaipeiMinute } = require('./taipei-time');
+
+const staffBulletins = express.Router();
+const previewWindowMs = 7 * 24 * 60 * 60 * 1000;
+
+function publicBulletins(now = Date.now()) {
+  return db.prepare(`
+    SELECT b.bulletin_id, b.kind, b.message, b.starts_at, b.ends_at, v.name AS venue_name
+    FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
+    WHERE b.withdrawn_at IS NULL AND b.ends_at > ?
+      AND b.starts_at <= CASE b.kind WHEN 'closure' THEN ? ELSE ? END
+    ORDER BY b.kind = 'campus', b.starts_at, b.bulletin_id
+  `).all(now, now + previewWindowMs, now).map(item => ({
+    id: item.bulletin_id,
+    text: item.kind === 'closure'
+      ? `${item.venue_name}可能暫停開放（${displayTaipeiMinute(item.starts_at)} ～ ${displayTaipeiMinute(item.ends_at)}）：${item.message}`
+      : `校園資訊：${item.message}`,
+    endsAt: item.ends_at,
+  }));
+}
+
+function renderSettings(res, { status = 200, error = null, editing = null } = {}) {
+  const items = db.prepare(`
+    SELECT b.*, v.name AS venue_name FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
+    WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.starts_at DESC
+  `).all(Date.now());
+  const venues = db.prepare('SELECT venue_id, name FROM venues ORDER BY venue_id').all();
+  res.status(status).render('staff/bulletins', {
+    title: '首頁跑馬燈', items, venues, error, editing, taipeiMinute, displayTaipeiMinute, now: Date.now(),
+  });
+}
+
+function findBulletin(id) {
+  if (typeof id !== 'string' || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return null;
+  return db.prepare('SELECT * FROM dashboard_bulletins WHERE bulletin_id = ? AND withdrawn_at IS NULL').get(Number(id));
+}
+
+staffBulletins.get('/', (req, res) => {
+  const editing = typeof req.query.edit === 'string' ? findBulletin(req.query.edit) : null;
+  if (req.query.edit && !editing) return res.sendStatus(404);
+  renderSettings(res, { editing });
+});
+
+staffBulletins.post('/', (req, res) => {
+  const fields = req.body || {};
+  const editing = fields.id ? findBulletin(fields.id) : null;
+  if (fields.id && !editing) return res.sendStatus(404);
+  const kind = fields.kind;
+  const message = typeof fields.message === 'string' ? fields.message.trim() : '';
+  const startsAt = parseTaipeiMinute(fields.starts_at);
+  const endsAt = parseTaipeiMinute(fields.ends_at);
+  let venueId = null;
+  if (kind === 'closure' && typeof fields.venue_id === 'string' && /^[1-9]\d*$/.test(fields.venue_id)) {
+    venueId = db.prepare('SELECT venue_id FROM venues WHERE venue_id = ?').get(fields.venue_id)?.venue_id ?? null;
+  }
+  if (!['closure', 'campus'].includes(kind) || !message || message.length > 180 ||
+      startsAt === null || endsAt === null || endsAt <= Math.max(startsAt, Date.now()) ||
+      (kind === 'closure' && venueId === null)) {
+    return renderSettings(res, { status: 400, editing,
+      error: '請填寫有效類型、1–180 字訊息及起訖時間。可能停開訊息須選擇場地。' });
+  }
+  if (editing) {
+    db.prepare(`
+      UPDATE dashboard_bulletins SET kind = ?, venue_id = ?, message = ?, starts_at = ?, ends_at = ?, published_by = ?
+      WHERE bulletin_id = ? AND withdrawn_at IS NULL
+    `).run(kind, venueId, message, startsAt, endsAt, req.user.userId, editing.bulletin_id);
+  } else {
+    db.prepare(`
+      INSERT INTO dashboard_bulletins (kind, venue_id, message, starts_at, ends_at, published_by) VALUES (?, ?, ?, ?, ?, ?)
+    `).run(kind, venueId, message, startsAt, endsAt, req.user.userId);
+  }
+  require('./live').notifyVenuesChanged();
+  return res.redirect(303, '/staff/bulletins');
+});
+
+staffBulletins.post('/:id/withdraw', (req, res) => {
+  const item = findBulletin(req.params.id);
+  if (!item) return res.sendStatus(404);
+  db.prepare('UPDATE dashboard_bulletins SET withdrawn_at = ? WHERE bulletin_id = ?').run(Date.now(), item.bulletin_id);
+  require('./live').notifyVenuesChanged();
+  return res.redirect(303, '/staff/bulletins');
+});
+
+module.exports = { staffBulletins, publicBulletins };
