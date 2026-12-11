@@ -93,6 +93,17 @@ The existing S12-05 member-test row above remains pending until that member reru
 | S4-AC2 | S4 / FP-7 | Open two staff tabs before departure, check out in one, then submit the other | Rejected with message; count never decremented twice | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 | S4-AC3 | S4 / FP-7 | Keep a separate public dashboard open during checkout; refresh and restart afterwards | Correct count immediately and after reload/restart | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 
+## S9 每日 check-in 上限 — 待測
+
+測試案例由作者（梁文智）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員實測後填寫。自動測試在 `test/daily-limit.test.js`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S9-01 | S9（AC1） | 1. 刪除 `data/` 後 `npm start`，用 `staff01` / `staff-demo` 登入並打開 `/staff`<br>2. 幫「示範學生 01」check-in 到重訓室，再按 Check-out；重複共 3 次（可換不同場地）<br>3. 第 4 次幫「示範學生 01」check-in | 前 3 次都成功；第 4 次被拒絕，顯示「示範學生 01 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」；「目前場內」沒有新增，首頁人數不變 |  |  |  |  |
+| S9-02 | S9（AC1） | 1. 接 S9-01，幫「示範學生 02」check-in 到重訓室 | 成功（上限是每位學生各自計算） |  |  |  |  |
+| S9-03 | S9（AC3） | 1. 重新開始（刪除 `data/`）。幫「示範學生 03」check-in、check-out 兩次<br>2. 第 3 次 check-in 後按 Check-out<br>3. 再幫「示範學生 03」check-in | 第 3 步被拒絕並顯示已達每日上限 3 次（check-out 不會退回次數） |  |  |  |  |
+| S9-04 | S9（AC2） | 1. 接 S9-01，停止伺服器，執行<br>`node -e "const {db}=require('./src/db'); db.prepare(\"UPDATE visits SET checked_in_at = datetime(checked_in_at, '-1 day'), checked_out_at = datetime(checked_out_at, '-1 day')\").run()"`<br>把所有紀錄改成昨天，再 `npm start`<br>2. 幫「示範學生 01」check-in | 成功（隔天重新計算）；之後當天仍然最多 3 次 |  |  |  |  |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
