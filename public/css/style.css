@@ -67,6 +67,35 @@
   min-width: 0;
 }
 .venue-card h2 { font-size: 20px; font-weight: 700; margin: 0; }
+.venue-card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.venue-favorite {
+  flex-shrink: 0;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7280;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.venue-favorite:hover { background: rgba(127, 127, 127, .12); color: #b45309; }
+.venue-favorite[aria-pressed="true"] { color: #d97706; }
+.venue-card.is-favorite { outline: 2px solid rgba(217, 119, 6, .45); outline-offset: -2px; }
+.venue-reopen {
+  display: inline-block;
+  margin: 6px 0 0;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: var(--brand-deep);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.venue-reopen[hidden] { display: none; }
 .venue-admission { margin: 6px 0 0; font-size: 13px; color: #374151; }
 .venue-changed { margin: 4px 0 0; font-size: 12px; color: #4b5563; }
 .venue-count { margin: 12px 0; }
