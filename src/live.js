@@ -15,8 +15,8 @@ let heartbeat = null;
 
 // One SSE message: the whole venue list, including crowd colour and label, so the
 // browser never has to repeat the colour thresholds from src/venues.js.
-function venuesMessage() {
-  return `data: ${JSON.stringify({ venues: listVenues(), bulletins: publicBulletins() })}\n\n`;
+function venuesMessage(now = Date.now()) {
+  return `data: ${JSON.stringify({ venues: listVenues(now), bulletins: publicBulletins() })}\n\n`;
 }
 
 function startHeartbeat() {
@@ -34,9 +34,9 @@ function stopHeartbeatIfIdle() {
 }
 
 // Push the current headcounts to every open dashboard.
-function notifyVenuesChanged() {
+function notifyVenuesChanged(now = Date.now()) {
   if (clients.size === 0) return;
-  const message = venuesMessage();
+  const message = venuesMessage(now);
   for (const res of clients) res.write(message);
 }
 

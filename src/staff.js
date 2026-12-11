@@ -108,6 +108,9 @@ router.post('/check-in', (req, res) => {
     return renderDesk(res, { status: 400, error: '請選擇學生和場地', values });
   }
   const result = checkIn(username, venueId);
+  if (result.error === 'reserved') {
+    return renderDesk(res, { status: 409, error: `${result.venue.name}的空位已保留給候補學生，請勿占用保留名額`, values });
+  }
   if (result.error === 'closed') {
     return renderDesk(res, { status: 409, error: result.venue.name + '目前' + result.venue.availability + '，暫停入場', values });
   }

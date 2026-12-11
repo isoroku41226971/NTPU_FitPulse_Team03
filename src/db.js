@@ -138,4 +138,29 @@ db.exec(`
     END;
 `);
 
+// FP-53: storage contract for S7's queue producer and S8's hold lifecycle.
+// S7 supplies waiting entries; FP-53 does not expose a join/cancel endpoint.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS waitlist_entries (
+    entry_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    joined_at INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'waiting'
+      CHECK (status IN ('waiting', 'held', 'expired', 'admitted', 'cancelled', 'skipped')),
+    held_at INTEGER,
+    expires_at INTEGER,
+    CHECK (status <> 'held' OR (held_at IS NOT NULL AND expires_at > held_at))
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_entry
+    ON waitlist_entries(user_id, venue_id) WHERE status IN ('waiting', 'held');
+  CREATE INDEX IF NOT EXISTS waitlist_fifo ON waitlist_entries(venue_id, status, joined_at, entry_id);
+  CREATE TABLE IF NOT EXISTS hold_notifications (
+    notification_id INTEGER PRIMARY KEY,
+    entry_id INTEGER NOT NULL UNIQUE REFERENCES waitlist_entries(entry_id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    created_at INTEGER NOT NULL
+  );
+`);
+
 module.exports = { db, DB_PATH };

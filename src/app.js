@@ -9,6 +9,7 @@ const staffRouter = require('./staff');
 const { studentReports } = require('./reports');
 const { publicBulletins } = require('./bulletins');
 const { router: liveRouter } = require('./live');
+const { notificationsFor } = require('./holds');
 
 seedDemoUsers();
 seedVenues();
@@ -27,6 +28,14 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(loadUser);
 app.use(authRouter);
 app.use('/reports', studentReports);
+
+// Private notification inbox: never include recipient data in the public SSE.
+app.get('/notifications', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (!req.user) return res.status(401).json({ error: '請先登入' });
+  if (req.user.role !== 'student') return res.status(403).json({ error: '僅學生可查看候補通知' });
+  res.json({ notifications: notificationsFor(req.user.userId) });
+});
 
 app.get('/', (req, res) => {
   res.render('index', { title: '各場地人數看板', venues: listVenues(), bulletins: publicBulletins() });

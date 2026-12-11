@@ -3,6 +3,7 @@
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
+const { refreshHolds, heldPlaces, heldEntry, consumeHold } = require('./holds');
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -42,7 +43,7 @@ function getVisit(visitId) {
 
 // Runs as one write transaction. Throwing inside it rolls everything back, so a
 // rejected check-in never leaves a visit row or a changed count behind.
-const checkInTransaction = db.transaction((username, venueId) => {
+const checkInTransaction = db.transaction((username, venueId, now) => {
   const user = db
     .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')
     .get(username);
@@ -53,6 +54,7 @@ const checkInTransaction = db.transaction((username, venueId) => {
                      current_count, availability FROM venues WHERE venue_id = ?`)
     .get(venueId);
   if (!venue) return { error: 'unknown-venue' };
+  refreshHolds(venueId, now);
   if (venue.availability !== '開放中') return { error: 'closed', venue };
 
   // Design rule 2: a student can be inside only one venue at a time.
@@ -65,8 +67,12 @@ const checkInTransaction = db.transaction((username, venueId) => {
   if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
 
   if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
+  if (!heldEntry(user.user_id, venueId) && venue.current_count + heldPlaces(venueId) >= venue.capacity) {
+    return { error: 'reserved', user, venue };
+  }
   db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
+  consumeHold(user.user_id, venueId, now);
   return { visit: getVisit(info.lastInsertRowid) };
 });
 
@@ -78,16 +84,16 @@ const checkInTransaction = db.transaction((username, venueId) => {
 // count and gets 'full'. With an ordinary (deferred) transaction it would read the old
 // count and then fail with SQLITE_BUSY, a 500 page for the staff.
 // test/concurrency.test.js checks this with real parallel connections.
-function checkIn(username, venueId) {
-  const result = checkInTransaction.immediate(username, venueId);
+function checkIn(username, venueId, now = Date.now()) {
+  const result = checkInTransaction.immediate(username, venueId, now);
   // After the commit: push the new headcount to open dashboards (FP-23).
-  if (result.visit) notifyVenuesChanged();
+  if (result.visit) notifyVenuesChanged(now);
   return result;
 }
 
 // Target a specific visit, not just a student: an old form must never check out
 // a newer visit after that student has left and checked in again.
-const checkOutTransaction = db.transaction(visitId => {
+const checkOutTransaction = db.transaction((visitId, now) => {
   const visit = getVisit(visitId);
   if (!visit || visit.checked_out_at !== null) return { error: 'not-inside' };
 
@@ -95,15 +101,16 @@ const checkOutTransaction = db.transaction(visitId => {
     WHERE visit_id = ? AND checked_out_at IS NULL`).run(visitId);
   db.prepare('UPDATE venues SET current_count = current_count - 1 WHERE venue_id = ?')
     .run(visit.venue_id);
+  refreshHolds(visit.venue_id, now);
   return { visit: getVisit(visitId) };
 });
 
 // Serialize competing staff requests. Both writes commit together; failures
 // roll back both, and a repeated request cannot decrement the count again.
 // Closed venues still allow people to leave.
-function checkOut(visitId) {
-  const result = checkOutTransaction.immediate(visitId);
-  if (result.visit) notifyVenuesChanged();
+function checkOut(visitId, now = Date.now()) {
+  const result = checkOutTransaction.immediate(visitId, now);
+  if (result.visit) notifyVenuesChanged(now);
   return result;
 }
 
