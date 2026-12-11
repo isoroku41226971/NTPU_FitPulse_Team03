@@ -93,6 +93,18 @@ The existing S12-05 member-test row above remains pending until that member reru
 | S4-AC2 | S4 / FP-7 | Open two staff tabs before departure, check out in one, then submit the other | Rejected with message; count never decremented twice | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 | S4-AC3 | S4 / FP-7 | Keep a separate public dashboard open during checkout; refresh and restart afterwards | Correct count immediately and after reload/restart | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 
+## S8 空位保留給候補第一位 — 待測
+
+測試案例由作者（陳泓青）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員實測後填寫（FP-54）。自動測試在 `test/holds.test.js`。準備：刪除 `data/` 後 `npm start`；一個瀏覽器用 `staff01` / `staff-demo` 開 `/staff`，另一個瀏覽器（或無痕視窗）用學生帳號開首頁。截圖請包含排球場卡片。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S8-01 | S8（AC1） | 1. 櫃台把排球場臨時容量設為 1，幫「示範學生 02」check-in 到排球場<br>2. `student01` 登入首頁，在排球場按「加入候補」<br>3. 櫃台幫「示範學生 02」check-out，學生頁面不要重新整理 | 學生頁面自動出現「排球場的名額保留給你，請在 HH:MM 前到櫃台 check-in」（HH:MM 是 10 分鐘後）；排球場卡片顯示「1 個名額保留給候補中」、「開放中 · 名額保留給候補」 |  |  |  |  |
+| S8-02 | S8（AC2） | 接 S8-01，櫃台幫「示範學生 03」check-in 到排球場 | 被拒絕，顯示「排球場的空位保留給候補學生示範學生 01，HH:MM 前未報到才會釋出」；人數不變 |  |  |  |  |
+| S8-03 | S8（AC1） | 接 S8-02，櫃台幫「示範學生 01」check-in 到排球場 | 成功；學生頁面的保留提示自動消失，卡片顯示 1 / 1 人 |  |  |  |  |
+| S8-04 | S8（AC3） | 重做 S8-01（`student01` 第 1 位、`student02` 第 2 位候補），check-out 後等 10 分鐘以上，再重新整理 `student01` 的首頁 | `student01` 看到「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 的頁面出現保留提示 |  |  |  |  |
+| S8-05 | S8 + S9 | 重做 S8-01，但先讓 `student01` 當天 check-in、check-out 共 3 次，再讓 `student02` 也加入候補，然後 check-out | `student01` 被移出候補並看到「你今天已 check-in 3 次，已移出排球場的候補。」；名額保留給 `student02` |  |  |  |  |
+
 ## S9 每日 check-in 上限 — 待測
 
 測試案例由作者（梁文智）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員實測後填寫。自動測試在 `test/daily-limit.test.js`。

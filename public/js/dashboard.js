@@ -85,6 +85,10 @@
     // Waitlist (FP-51): the length is public; the join button shows only when the
     // venue is full and this student is not already waiting for it.
     card.querySelector('.waitlist-count').textContent = venue.waitlist_count;
+    // Held places (FP-53): everyone sees how many places wait for a waitlisted student.
+    const held = card.querySelector('.venue-held');
+    held.hidden = !venue.held_count;
+    held.textContent = venue.held_label;
     const join = card.querySelector('.waitlist-join');
     if (join) join.hidden = !venue.canJoinWaitlist || !card.querySelector('.waitlist-mine').hidden;
     const announcement = card.querySelector('.venue-announcement');
@@ -96,20 +100,38 @@
   // for them after each update (someone ahead may have left the queue).
   const isStudent = document.querySelector('.venue-dashboard').dataset.student === 'true';
   let latestVenues = [];
+  let holdTimer = null;
+  const noticeBox = document.getElementById('waitlist-notices');
   async function refreshMyWaitlist() {
     if (!isStudent) return;
     try {
       const response = await fetch('/waitlist/mine', { headers: { Accept: 'application/json' } });
       if (!response.ok) return;
-      const { entries } = await response.json();
+      const { entries, notices, now } = await response.json();
       for (const card of cards) {
         const entry = entries.find(e => String(e.venue_id) === card.dataset.venueId);
         const mine = card.querySelector('.waitlist-mine');
         mine.hidden = !entry;
+        const held = entry?.status === 'held';
+        mine.querySelector('.waitlist-queued').hidden = held;
+        mine.querySelector('.waitlist-held').hidden = !held;
         if (entry) mine.querySelector('.waitlist-position').textContent = entry.position;
+        if (held) mine.querySelector('.waitlist-deadline').textContent = entry.held_until_label;
         const venue = latestVenues.find(v => String(v.venue_id) === card.dataset.venueId);
         if (venue) card.querySelector('.waitlist-join').hidden = !venue.canJoinWaitlist || Boolean(entry);
       }
+      // In-app notices (FP-53): a place held for this student, or a hold that ran out.
+      noticeBox.replaceChildren(...notices.map(notice => {
+        const p = document.createElement('p');
+        p.className = 'notice waitlist-notice waitlist-notice-' + notice.kind;
+        p.textContent = notice.text;
+        return p;
+      }));
+      // When a hold's 10 minutes are up, ask again: that request passes the hold on
+      // (design rule 4, no timer on the server) and every dashboard is updated.
+      clearTimeout(holdTimer);
+      const deadlines = entries.filter(e => e.status === 'held').map(e => e.held_until - now);
+      if (deadlines.length) holdTimer = setTimeout(refreshMyWaitlist, Math.max(0, Math.min(...deadlines)) + 1000);
     } catch {
       // Keep the last positions; the next update tries again.
     }
