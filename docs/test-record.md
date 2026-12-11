@@ -55,6 +55,44 @@ Executed by Codex (implementation author); these results do not replace the non-
 
 Independent tester: completed by 彭權毅 on 2026-12-10 (see `S2-01` to `S2-03` above; all Pass with screenshot evidence).
 
+## S4 / FP-7 implementation verification (FP-21) — 2026-12-11
+
+Base: `063e36a` (current main, includes the supplied `c53cdf9` and integrated S3/S5/S12).
+Executed by Codex (implementation assistant); not an independent member's acceptance test.
+Environment: Windows, Node 24.22.3, SQLite; automated tests use isolated databases.
+Command: `npm test` (`node --test`) — **45/45 passed**, including 10 new S4 cases.
+
+| Test ID | Steps / input | Expected | Actual | Result | Tester |
+| --- | --- | --- | --- | --- | --- |
+| S4-01 | Check in 2 students at weight room and 1 at badminton; check out student01; refresh success page twice | Weight room 2→1, badminton stays 1; departure saved; student01 removed from active list; dashboard correct | All assertions pass; refreshing does not repeat checkout | Pass | Codex, implementation verification |
+| S4-02 | Submit a completed visit and an unknown visit | 409 with absent/already-out message; counts and departure unchanged | Both rejected, count stays 0 | Pass | Codex, implementation verification |
+| S4-03 | staff01 and staff02 submit the same visit concurrently | Exactly one success; other student remains inside | 303 + 409; count stays 1 | Pass | Codex, implementation verification |
+| S4-04 | Check out, check in elsewhere, submit the old visit again | Reject stale form; new visit stays open | 409; new venue stays at 1 | Pass | Codex, implementation verification |
+| S4-05 | Guest, student, missing/invalid visit ID | Redirect/403/400; no writes | All pass | Pass | Codex, implementation verification |
+| S4-06 / S12-05 | Close venue for class/maintenance and reduce capacity below occupancy; check out | Departure remains allowed | Both statuses permit departure; counts 2→1→0 | Pass | Codex, implementation verification |
+| S4-07 | Simulate failure of the count write using a temporary DB trigger | Roll back both writes | Departure remains NULL; count stays 1 | Pass | Codex, implementation verification |
+| S4-08 | Open staff page with an active visit | Accessible button targets that visit | Form and accessible label present | Pass | Codex, implementation verification |
+| S4-09 | Open 2 SSE streams; check out from full venue; repeat | Both receive 0/green/available within 1 second; repeat emits no update | All assertions pass | Pass | Codex, implementation verification |
+| S4-10 | Check out, close DB, start a new app process against same file | Departure and counts persist | Saved visit rows and counts match exactly | Pass | Codex, implementation verification |
+
+Evidence: `test/check-out.test.js` (9 tests), `test/live.test.js` (S4-09).
+Browser verification (Codex, in-app browser, local port 3317): logged in as staff01,
+checked student01 into the weight room (0→1), clicked Check-out (1→0 without
+refreshing the separate dashboard); success showed departure time, active list
+was empty. A second stale staff tab was rejected with the absent/already-out
+message and the dashboard remained 0. No console errors on the success tab.
+
+### Independent acceptance — pending FP-22
+
+These rows are intentionally pending; the author/helper must not sign as another tester.
+The existing S12-05 member-test row above remains pending until that member reruns it.
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S4-AC1 | S4 / FP-7 | staff01 checks in student01, then clicks their Check-out button | Count -1, departure time saved, active row removed | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
+| S4-AC2 | S4 / FP-7 | Open two staff tabs before departure, check out in one, then submit the other | Rejected with message; count never decremented twice | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
+| S4-AC3 | S4 / FP-7 | Keep a separate public dashboard open during checkout; refresh and restart afterwards | Correct count immediately and after reload/restart | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |

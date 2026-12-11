@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 process.env.DB_PATH = ':memory:';
 const app = require('../src/app');
 const { db } = require('../src/db');
-const { checkIn } = require('../src/visits');
+const { checkIn, checkOut } = require('../src/visits');
 const { notifyVenuesChanged } = require('../src/live');
 
 let server;
@@ -107,6 +107,32 @@ test('a rejected check-in sends no update', async () => {
   assert.equal(checkIn('student01', 2).error, 'already-inside');
   await assert.rejects(stream.next(300), /no SSE message/);
   stream.close();
+});
+
+test('S4-09: check-out pushes correct counts/colour to both dashboards; rejected repeat sends nothing', async () => {
+  const visit = checkIn('student01', 1).visit;
+  // With a temporary capacity of 1, the same real visit changes red/full to green/available.
+  db.prepare('UPDATE venues SET temporary_capacity = 1 WHERE venue_id = 1').run();
+  const a = await openStream();
+  const b = await openStream();
+  try {
+    for (const stream of [a, b]) {
+      assert.equal(weights(await stream.next()).crowd, 'red');
+    }
+    assert.ok(checkOut(visit.visit_id).visit);
+    for (const stream of [a, b]) {
+      const venue = weights(await stream.next(1000));
+      assert.equal(venue.current_count, 0);
+      assert.equal(venue.crowd, 'green');
+      assert.equal(venue.canEnter, true);
+    }
+    assert.equal(checkOut(visit.visit_id).error, 'not-inside');
+    await assert.rejects(a.next(300), /no SSE message/);
+  } finally {
+    a.close();
+    b.close();
+    db.prepare('UPDATE venues SET temporary_capacity = NULL WHERE venue_id = 1').run();
+  }
 });
 
 test('every open dashboard gets the update, with the new crowd colour', async () => {
