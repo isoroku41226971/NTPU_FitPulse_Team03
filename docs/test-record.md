@@ -93,6 +93,19 @@ The existing S12-05 member-test row above remains pending until that member reru
 | S4-AC2 | S4 / FP-7 | Open two staff tabs before departure, check out in one, then submit the other | Rejected with message; count never decremented twice | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 | S4-AC3 | S4 / FP-7 | Keep a separate public dashboard open during checkout; refresh and restart afterwards | Correct count immediately and after reload/restart | 待組員實測 | 待測 | 待指定非作者 | 待附截圖 |
 
+## S7 / FP-10 驗收測試紀錄 (FP-52) — 2026-12-11
+
+在 PR #17（`feature/FP-51-waitlist-join` commit `86bc3b5`）本機獨立執行：`npm test` 61/61 全數通過（含 `test/waitlist.test.js` 13 項），並於 Google Chrome 實測 `S7-01`–`S7-06`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S7-01 | S7 / FP-10 (FP-52) | 場地仍有空位（排球場 0/12），學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「還有空位，請直接到櫃台 check-in」 | 顯示「排球場還有空位，請直接到櫃台 check-in，不需要候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [未滿拒絕候補](evidence/s7/s7-01-not-full.jpg) |
+| S7-02 | S7 / FP-10 (FP-52) | 場地已滿（排球場 12/12）但狀態為「維護中」，學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「暫停入場，不能加入候補」 | 顯示「排球場目前維護中，暫停入場，不能加入候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [維護中拒絕候補](evidence/s7/s7-02-closed.jpg) |
+| S7-03 | S7 / FP-10 (FP-52) | 排球場已滿（12/12）且「開放中」，`student01` 與 `student02` 依序點擊「加入候補」；檢視未登入看板 | 依序排第 1 位、第 2 位；所有人的首頁看板顯示「候補 2 人」 | `student01` 顯示「你排第 1 位」、`student02` 顯示「你排第 2 位」；未登入訪客首頁即時顯示「候補 2 人」 | Pass | 彭權毅 / 2026-12-11 | [學生2排第2位](evidence/s7/s7-03-student2-pos2.jpg)、[訪客看板候補2人](evidence/s7/s7-03-guest-count2.jpg) |
+| S7-04 | S7 / FP-10 (FP-52) | `student01` 再次對排球場送出 `POST /waitlist` | 被拒絕並顯示「已經在候補名單中」 | 顯示「你已經在排球場的候補名單中。」，候補人數維持 2 人 | Pass | 彭權毅 / 2026-12-11 | [重複候補拒絕](evidence/s7/s7-04-duplicate.jpg) |
+| S7-05 | S7 / FP-10 (FP-52) | `student01` 點擊「取消候補」，觀察 `student02` 開啟中的首頁（不重新整理） | `student02` 免重新整理即自動遞補為第 1 位 | `student02` 免重新整理即自動更新為「你排第 1 位」且顯示「候補 1 人」 | Pass | 彭權毅 / 2026-12-11 | [免重整遞補第1位](evidence/s7/s7-05-student2-live-pos1.jpg) |
+| S7-06 | S7 / FP-10 (FP-52) | `staff01` 與未登入訪客分別 `POST /waitlist` | 櫃台回傳 `403`；未登入導向 `/login`（302） | `staff01` 回傳 HTTP `403`；未登入訪客回傳 HTTP `302` 並導向 `/login` | Pass | 彭權毅 / 2026-12-11 | `test/waitlist.test.js` + Chrome/HTTP 實測 |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
