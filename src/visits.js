@@ -1,4 +1,4 @@
-// Visits (FP-19): staff check-in. Check-out (FP-21) is added by its own story.
+// Visits: staff check-in (FP-19) and check-out (FP-21).
 // The headcount is stored in venues.current_count; a check-in inserts a visit row
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
@@ -81,4 +81,26 @@ function checkIn(username, venueId) {
   return result;
 }
 
-module.exports = { listStudents, listOpenVisits, getVisit, checkIn };
+// Target a specific visit, not just a student: an old form must never check out
+// a newer visit after that student has left and checked in again.
+const checkOutTransaction = db.transaction(visitId => {
+  const visit = getVisit(visitId);
+  if (!visit || visit.checked_out_at !== null) return { error: 'not-inside' };
+
+  db.prepare(`UPDATE visits SET checked_out_at = datetime('now', 'localtime')
+    WHERE visit_id = ? AND checked_out_at IS NULL`).run(visitId);
+  db.prepare('UPDATE venues SET current_count = current_count - 1 WHERE venue_id = ?')
+    .run(visit.venue_id);
+  return { visit: getVisit(visitId) };
+});
+
+// Serialize competing staff requests. Both writes commit together; failures
+// roll back both, and a repeated request cannot decrement the count again.
+// Closed venues still allow people to leave.
+function checkOut(visitId) {
+  const result = checkOutTransaction.immediate(visitId);
+  if (result.visit) notifyVenuesChanged();
+  return result;
+}
+
+module.exports = { listStudents, listOpenVisits, getVisit, checkIn, checkOut };
