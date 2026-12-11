@@ -55,6 +55,19 @@ Executed by Codex (implementation author); these results do not replace the non-
 
 Independent tester: completed by 彭權毅 on 2026-12-10 (see `S2-01` to `S2-03` above; all Pass with screenshot evidence).
 
+## S13～S16 驗收測試（2026-12-11）
+
+測試版本為 main（`063e36a`）。新複本啟動前無 `data/`。使用 Windows、Node.js 24.24.0 及專案鎖定套件，以 `npm start` 啟動。使用 Playwright 驅動 Google Chrome，訪客、櫃台與學生各用獨立工作階段。另執行 `npm test`，35/35 通過。
+
+| Test ID | Jira / Task | 步驟與輸入 | 預期結果 | 實際結果 | Pass/Fail | 測試者 / 日期 | 截圖 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S13-01 | FP-33 / T14 | 訪客開啟首頁，記下同步時間並勾選「只看現在可入場的場地」。櫃台將重訓室設為維護中，再恢復開放。 | 維護中的場地從篩選結果消失，恢復開放後重新出現。收到更新時最後同步時間應前進。 | 一開始有 4 張卡片；重訓室維護時剩 3 張，恢復開放後重訓室重新出現。訪客全程未重新整理，最後同步從 22:21:50 更新到 22:21:52。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s13-all](evidence/s13/s13-all.png)、[s13-filter](evidence/s13/s13-filter.png) |
+| S14-01 | FP-34 / T15 | 櫃台在羽球場發布「羽球場 A 區暫停使用」，到期時間設為台北時間 22:23。訪客保持首頁開啟至到期，再重新整理一次。 | 公告出現在羽球場卡片，到期自動消失，重新整理後仍維持隱藏。 | 發布後，已開啟的首頁顯示公告原文。22:23 到期後公告自行消失，重新載入首頁也沒有再次顯示。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s14-published](evidence/s14/s14-published.png)、[s14-expired](evidence/s14/s14-expired.png) |
+| S15-01 | FP-35 / T16 | 櫃台保持專區開啟。student01 在回報頁選桌球室、器材故障，送出「桌球網鬆脫」。查看櫃台通知及明細，再標記已處理。 | 學生看見送出確認；櫃台待處理數增加，能看到該筆回報。處理後待處理數減少。 | 學生看到送出確認。櫃台未重新整理即由 0 變 1 件；明細顯示桌球室、器材故障及「桌球網鬆脫」。標記已處理後返回櫃台為 0 件。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s15-submitted](evidence/s15/s15-submitted.png)、[s15-pending](evidence/s15/s15-pending.png)、[s15-detail](evidence/s15/s15-detail.png)、[s15-resolved](evidence/s15/s15-resolved.png) |
+| S16-01 | FP-36 / T17 | 櫃台讓 student01、student02 進入重訓室，將臨時容量改為 1，再嘗試讓 student03 入場。清空臨時容量並儲存。 | 人數維持 2；超過臨時上限時拒絕新入場，清空後恢復原容量 30。 | 看板即時顯示 2 / 1 人；student03 被拒，顯示重訓室已滿，人數維持 2。清空後看板恢復 2 / 30 人。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s16-limited](evidence/s16/s16-limited.png)、[s16-rejected](evidence/s16/s16-rejected.png)、[s16-restored](evidence/s16/s16-restored.png) |
+
+FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定 Pass/Fail。
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
