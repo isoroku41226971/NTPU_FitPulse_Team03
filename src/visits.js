@@ -49,9 +49,11 @@ const checkInTransaction = db.transaction((username, venueId) => {
   if (!user || user.role !== 'student') return { error: 'unknown-student' };
 
   const venue = db
-    .prepare('SELECT venue_id, name, capacity, current_count FROM venues WHERE venue_id = ?')
+    .prepare(`SELECT venue_id, name, COALESCE(temporary_capacity, capacity) AS capacity,
+                     current_count, availability FROM venues WHERE venue_id = ?`)
     .get(venueId);
   if (!venue) return { error: 'unknown-venue' };
+  if (venue.availability !== '開放中') return { error: 'closed', venue };
 
   // Design rule 2: a student can be inside only one venue at a time.
   const open = db
@@ -62,14 +64,8 @@ const checkInTransaction = db.transaction((username, venueId) => {
     .get(user.user_id);
   if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
 
-  // Design rules 3 and 4: the venues table has CHECK (current_count <= capacity),
-  // so the database itself refuses the +1 when the venue is full.
-  try {
-    db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
-  } catch (err) {
-    if (err.code === 'SQLITE_CONSTRAINT_CHECK') return { error: 'full', user, venue };
-    throw err;
-  }
+  if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
+  db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
   return { visit: getVisit(info.lastInsertRowid) };
 });

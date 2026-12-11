@@ -57,4 +57,81 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
 `);
 
+// Upgrade existing FP-5 databases in place, preserving counts and visits.
+if (!db.pragma('table_info(venues)').some(column => column.name === 'availability')) {
+  db.exec(`ALTER TABLE venues ADD COLUMN availability TEXT NOT NULL DEFAULT '開放中'
+    CHECK (availability IN ('開放中', '課程使用中', '維護中'))`);
+}
+
+db.transaction(() => {
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity')) {
+    db.exec(`ALTER TABLE venues ADD COLUMN temporary_capacity INTEGER
+      CHECK (temporary_capacity IS NULL OR
+        (typeof(temporary_capacity) = 'integer' AND temporary_capacity BETWEEN 1 AND capacity))`);
+  }
+}).immediate();
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS venue_announcements (
+    venue_id INTEGER PRIMARY KEY REFERENCES venues(venue_id),
+    message TEXT NOT NULL,
+    expires_at INTEGER NOT NULL,
+    published_by INTEGER NOT NULL REFERENCES users(user_id)
+  );
+  CREATE TABLE IF NOT EXISTS venue_reports (
+    report_id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    user_id INTEGER NOT NULL REFERENCES users(user_id),
+    category TEXT NOT NULL CHECK (category IN ('器材故障', '環境問題', '其他')),
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_at TEXT
+  );
+`);
+
+db.transaction(() => {
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'availability_changed_at')) {
+    db.exec('ALTER TABLE venues ADD COLUMN availability_changed_at INTEGER');
+  }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
+    db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');
+  }
+}).immediate();
+
+db.exec(`
+  CREATE INDEX IF NOT EXISTS venue_reports_merged_into ON venue_reports(merged_into);
+  CREATE TABLE IF NOT EXISTS venue_report_photos (
+    report_id INTEGER PRIMARY KEY REFERENCES venue_reports(report_id),
+    content_type TEXT NOT NULL CHECK (content_type IN ('image/jpeg', 'image/png')),
+    contents BLOB NOT NULL CHECK (length(contents) BETWEEN 1 AND 2097152)
+  );
+  CREATE TABLE IF NOT EXISTS dashboard_bulletins (
+    bulletin_id INTEGER PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('closure', 'campus')),
+    venue_id INTEGER REFERENCES venues(venue_id),
+    message TEXT NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL CHECK (ends_at > starts_at),
+    published_by INTEGER NOT NULL REFERENCES users(user_id),
+    withdrawn_at INTEGER,
+    CHECK ((kind = 'closure' AND venue_id IS NOT NULL) OR (kind = 'campus' AND venue_id IS NULL))
+  );
+  CREATE TABLE IF NOT EXISTS venue_availability_history (
+    event_id INTEGER PRIMARY KEY,
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    availability TEXT NOT NULL,
+    changed_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE INDEX IF NOT EXISTS venue_availability_history_venue
+    ON venue_availability_history(venue_id, changed_at, event_id);
+  INSERT INTO venue_availability_history (venue_id, availability)
+    SELECT venue_id, availability FROM venues v WHERE availability <> '開放中'
+      AND NOT EXISTS (SELECT 1 FROM venue_availability_history h WHERE h.venue_id = v.venue_id);
+  CREATE TRIGGER IF NOT EXISTS venues_log_availability
+    AFTER UPDATE OF availability ON venues WHEN OLD.availability <> NEW.availability
+    BEGIN
+      INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
+    END;
+`);
+
 module.exports = { db, DB_PATH };

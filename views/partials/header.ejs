@@ -19,6 +19,9 @@
       <% if (currentUser && currentUser.role === 'staff') { %>
         <a href="/staff">櫃台專區</a>
       <% } %>
+      <% if (currentUser && currentUser.role === 'student') { %>
+        <a href="/reports">回報場地問題</a>
+      <% } %>
       <% if (currentUser) { %>
         <span class="nav-user"><%= currentUser.name %></span>
         <form class="nav-logout" method="post" action="/logout">

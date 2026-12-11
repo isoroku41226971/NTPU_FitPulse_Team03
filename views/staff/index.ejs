@@ -2,6 +2,8 @@
 
 <h1>櫃台專區</h1>
 <p class="lead">登入者：<%= currentUser.name %>（<%= currentUser.username %>）</p>
+<p><a href="/staff/reports">場地問題回報</a> <span id="report-notification" data-count="<%= reportCount %>" role="status">（<%= reportCount %> 件待處理）</span></p>
+<p><a href="/staff/bulletins">首頁跑馬燈</a> · <a href="/staff/daily-usage">場地使用日報</a></p>
 
 <% if (message) { %>
   <div class="notice notice-success" role="status"><%= message %></div>
@@ -35,6 +37,21 @@
   </div>
 </form>
 
+<h2 id="availability">場地開放狀態</h2>
+<% for (const venue of venues) { %>
+  <form method="post" action="/staff/venues/<%= venue.venue_id %>/availability">
+    <label for="availability-<%= venue.venue_id %>"><%= venue.name %></label>
+    <select id="availability-<%= venue.venue_id %>" name="availability">
+      <% for (const option of availabilityOptions) { %>
+        <option <%= option === venue.availability ? 'selected' : '' %>><%= option %></option>
+      <% } %>
+    </select>
+    <button type="submit" aria-label="儲存<%= venue.name %>開放狀態">儲存</button>
+  </form>
+<% } %>
+
+<%- include('venue-settings') %>
+
 <h2>目前場內（<%= openVisits.length %> 人）</h2>
 <% if (openVisits.length === 0) { %>
   <p class="muted">目前沒有人在場內。</p>
@@ -62,4 +79,5 @@
 <% } %>
 <p class="muted">Check-out 功能由 FP-21 加入這個頁面。本系統所有資料皆為虛構的示範資料。</p>
 
+<script src="/js/staff-notifications.js" defer></script>
 <%- include('../partials/footer') %>

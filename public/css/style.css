@@ -25,6 +25,40 @@
 .live-status { font-size: 14px; color: #4b5563; margin: 0 0 8px; }
 .live-status[data-state="live"] { color: #187238; font-weight: 700; }
 
+.venue-hours {
+  margin: 20px 0 24px;
+  padding: clamp(14px, 3vw, 22px);
+  border: 1px solid #cce0eb;
+  border-radius: 8px;
+  background: var(--brand-tint);
+}
+.venue-hours h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.venue-hours h2 span { font-size: 14px; font-weight: 400; margin-inline-start: 8px; }
+.venue-hours-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 12px; margin-top: 12px; }
+.venue-hours-grid > div { padding: 12px 14px; background: var(--bg); border-radius: 6px; }
+.venue-hours-grid h3, .venue-hours-grid p { margin: 0; }
+.venue-hours-time { padding-block: 4px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.venue-hours-note { margin: 12px 0 0; }
+
+.operations-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+}
+.operations-grid .report-form { min-width: 0; }
+.operations-grid h3 { margin: 0; }
+.venue-announcement, .venue-report-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.report-photo { display: block; max-width: min(100%, 400px); max-height: 300px; object-fit: contain; }
+#dashboard-bulletins {
+  margin-top: 24px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--brand-deep);
+  background: var(--brand-tint);
+  overflow-wrap: anywhere;
+}
+#dashboard-bulletins h2 { margin: 0 0 4px; }
+#bulletin-items { list-style: none; padding: 0; margin: 0 0 6px; }
+
 :root {
   color-scheme: light;
 
