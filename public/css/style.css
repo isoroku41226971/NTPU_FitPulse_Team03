@@ -5,41 +5,129 @@
  * no gradients, light theme only (dark mode is WD-30, still in the Backlog).
  */
 
-.venue-dashboard { padding: 24px 0 40px; }
-.demo-label { font-weight: 700; color: var(--brand-deep); }
-.crowd-legend { margin: 24px 0; color: #4b5563; }
-.venue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
-.venue-card { background: #f5f6f7; border-top: 5px solid var(--crowd-color); border-radius: 8px; padding: 24px; min-width: 0; }
+.venue-dashboard { padding: 12px 0 36px; }
+.dashboard-header { margin-bottom: 12px; }
+.dashboard-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dashboard-title-row h1 { margin: 0; }
+.demo-label {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand-deep);
+}
+.dashboard-subtitle { margin: 4px 0 0; color: #4b5563; font-size: 13px; }
+.dashboard-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 14px;
+  margin-bottom: 10px;
+  border-radius: 8px;
+  background: #f5f6f7;
+}
+.dashboard-toolbar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.live-status { font-size: 13px; color: #4b5563; margin: 0; }
+.live-status[data-state="live"] { color: #187238; font-weight: 700; }
+.last-sync { margin: 0; font-size: 13px; color: #4b5563; font-variant-numeric: tabular-nums; }
+.venue-filter label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
+.crowd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+.crowd-legend-item { display: inline-flex; align-items: center; gap: 6px; }
+.legend-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--crowd-color);
+  flex-shrink: 0;
+}
+.venue-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
+.venue-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: #f5f6f7;
+  border-top: 5px solid var(--crowd-color);
+  border-radius: 8px;
+  padding: 18px 20px;
+  min-width: 0;
+}
 .venue-card h2 { font-size: 20px; font-weight: 700; margin: 0; }
-.venue-count { margin: 16px 0; }
-.venue-count strong { font-size: 42px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.venue-admission { margin: 6px 0 0; font-size: 13px; color: #374151; }
+.venue-changed { margin: 4px 0 0; font-size: 12px; color: #4b5563; }
+.venue-count { margin: 12px 0; }
+.venue-count strong { font-size: 38px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .venue-count span { color: #4b5563; }
 .crowd-green { --crowd-color: #187238; }
 .crowd-yellow { --crowd-color: #855d00; }
 .crowd-red { --crowd-color: #b3261e; }
-.crowd-status { color: var(--crowd-color); font-weight: 700; margin-bottom: 0; }
-.venue-card meter { width: 100%; height: 14px; accent-color: var(--crowd-color); }
+.venue-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.crowd-status { color: var(--crowd-color); font-weight: 700; margin: 0; }
+.venue-card meter { width: 100%; height: 12px; accent-color: var(--crowd-color); }
 .venue-card meter::-webkit-meter-optimum-value { background: var(--crowd-color); }
 .venue-card meter::-moz-meter-bar { background: var(--crowd-color); }
 @media (max-width: 600px) { .venue-grid { grid-template-columns: 1fr; } }
-.live-status { font-size: 14px; color: #4b5563; margin: 0 0 8px; }
-.live-status[data-state="live"] { color: #187238; font-weight: 700; }
 
-.venue-hours {
-  margin-top: 16px;
+.venue-hours { margin: 0; }
+.venue-hours summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border: 1px solid #cce0eb;
+  border-radius: 6px;
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  list-style: none;
+  cursor: pointer;
+}
+.venue-hours summary::-webkit-details-marker { display: none; }
+.venue-hours summary::before { content: '▸'; font-size: 12px; line-height: 1; }
+.venue-hours[open] summary::before { content: '▾'; }
+.venue-hours summary:hover { background: rgba(21, 168, 222, .16); }
+.venue-hours summary:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: 2px; }
+.venue-hours h3 { display: inline; margin: 0; font-size: 13px; font-weight: 700; }
+.venue-hours-panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 20;
   padding: 12px;
   border: 1px solid #cce0eb;
   border-radius: 8px;
-  background: var(--brand-tint);
+  background: #edf8fc;
 }
-.venue-hours summary { cursor: pointer; }
-.venue-hours summary:focus-visible { outline: 2px solid var(--brand-deep); outline-offset: 4px; }
-.venue-hours h3 { display: inline; margin: 0; font-size: 16px; font-weight: 700; }
-.venue-hours-grid { display: grid; gap: 8px; margin-top: 10px; scroll-margin-block-start: 4rem; }
+.venue-hours-grid { display: grid; gap: 8px; scroll-margin-block-start: 4rem; }
 .venue-hours-grid > div { padding: 8px 10px; background: var(--bg); border-radius: 6px; }
 .venue-hours-grid h4, .venue-hours-grid p { margin: 0; }
-.venue-hours-time { padding-block: 4px; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.venue-hours-note { margin: 12px 0 0; }
+.venue-hours-time { padding-block: 4px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.venue-hours-note { margin: 10px 0 0; font-size: 13px; }
+@media (max-width: 600px) {
+  .venue-hours { width: 100%; }
+  .venue-hours-panel { position: static; margin-top: 8px; }
+}
 
 .operations-grid {
   display: grid;

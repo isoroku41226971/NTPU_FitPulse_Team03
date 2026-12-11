@@ -54,6 +54,19 @@
   updateSyncTime();
   updateAnnouncementVisibility();
 
+  const venueHours = document.querySelector('.venue-hours');
+  if (venueHours) {
+    document.addEventListener('click', event => {
+      if (venueHours.open && !venueHours.contains(event.target)) venueHours.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && venueHours.open) {
+        venueHours.open = false;
+        venueHours.querySelector('summary')?.focus();
+      }
+    });
+  }
+
   const setStatus = (text, state) => {
     if (!status || status.dataset.state === state) return;
     status.textContent = text;
