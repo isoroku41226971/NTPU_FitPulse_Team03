@@ -37,6 +37,13 @@
       <label><input id="available-only" type="checkbox"> 只看現在可入場的場地</label>
     </div>
   </div>
+  <div id="offline-banner" class="notice notice-stale" role="alert" hidden>
+    <p class="offline-banner-text">
+      <strong>連線中斷，資料可能已過期</strong>
+      <span id="offline-banner-detail">目前保留最後一次有效人數，請勿視為即時資料。</span>
+    </p>
+    <button id="reconnect-live" class="btn" type="button">重新連線</button>
+  </div>
   <ul class="crowd-legend" aria-label="擁擠度顏色說明">
     <li class="crowd-legend-item crowd-green"><span class="legend-dot" aria-hidden="true"></span>低於 60%</li>
     <li class="crowd-legend-item crowd-yellow"><span class="legend-dot" aria-hidden="true"></span>60% 至未滿 90%</li>

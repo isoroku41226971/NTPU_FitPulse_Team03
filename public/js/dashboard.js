@@ -4,20 +4,42 @@
 (function () {
   const status = document.getElementById('live-status');
   const lastSync = document.getElementById('last-sync');
-  const syncTime = lastSync.querySelector('time');
+  const syncTime = lastSync ? lastSync.querySelector('time') : null;
   const stale = document.getElementById('stale-data');
+  const offlineBanner = document.getElementById('offline-banner');
+  const offlineDetail = document.getElementById('offline-banner-detail');
+  const reconnectBtn = document.getElementById('reconnect-live');
+  const dashboard = document.querySelector('.venue-dashboard');
   const availableOnly = document.getElementById('available-only');
   const empty = document.getElementById('no-available-venues');
   const cards = [...document.querySelectorAll('.venue-card')];
+  const snapshotKey = 'fitpulse:last-valid-venues';
+  let lastValidSnapshot = null;
   const clock = new Intl.DateTimeFormat('zh-TW', {
     timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
 
-  function updateSyncTime() {
-    const now = new Date();
+  function updateSyncTime(ts = Date.now()) {
+    if (!lastSync || !syncTime) return;
+    const now = new Date(ts);
     syncTime.dateTime = now.toISOString();
     syncTime.textContent = clock.format(now);
     lastSync.hidden = false;
+  }
+
+  function saveLastValidSnapshot(data, syncedAt) {
+    lastValidSnapshot = {
+      venues: data.venues,
+      bulletins: Array.isArray(data.bulletins) ? data.bulletins : [],
+      syncedAt,
+    };
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(snapshotKey, JSON.stringify(lastValidSnapshot));
+      }
+    } catch {
+      // Storage may be unavailable in private browsing or restricted WebViews.
+    }
   }
 
   function applyFilter() {
@@ -100,25 +122,94 @@
     announcement.textContent = venue.announcement || '';
   }
 
+  function resetReconnectButton() {
+    if (!reconnectBtn) return;
+    reconnectBtn.disabled = false;
+    reconnectBtn.textContent = '重新連線';
+  }
+
+  function markDisconnected(customDetail) {
+    clearTimeout(reconnectTimer);
+    if (stale) stale.hidden = false;
+    if (dashboard) dashboard.classList.add('is-stale');
+    if (offlineBanner) offlineBanner.hidden = false;
+    if (offlineDetail) {
+      const syncedLabel = (syncTime && syncTime.textContent) || '尚未同步';
+      offlineDetail.textContent = customDetail
+        || `目前保留最後一次有效人數（最後同步 ${syncedLabel}），請勿視為即時資料。`;
+    }
+    resetReconnectButton();
+    setStatus('○ 連線中斷（資料可能已過期）', 'disconnected');
+  }
+
   if (!('EventSource' in window)) {
     setStatus('請重新整理以更新場地資料', 'manual');
     return;
   }
-  // EventSource reconnects by itself (the server asks for a 2 s retry); on every
-  // (re)connect the server first sends the current list, so the page catches up.
-  const source = new EventSource('/events');
-  source.onerror = () => {
-    stale.hidden = false;
-    setStatus('○ 重新連線中…', 'reconnecting');
-  };
-  source.onmessage = event => {
-    const data = JSON.parse(event.data);
-    data.venues.forEach(updateCard);
-    document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
-    applyFilter();
-    updateAnnouncementVisibility();
-    updateSyncTime();
-    stale.hidden = true;
-    setStatus('● 即時更新中', 'live');
-  };
+
+  let source = null;
+  let reconnectTimer = null;
+
+  // EventSource reconnects automatically on transient drops; manual reconnect lets
+  // users on unstable mobile networks re-establish a stalled stream immediately.
+  function connectLive({ manual = false } = {}) {
+    clearTimeout(reconnectTimer);
+    if (source) {
+      source.onerror = null;
+      source.onmessage = null;
+      source.close();
+      source = null;
+    }
+    if (manual) {
+      if (reconnectBtn) {
+        reconnectBtn.disabled = true;
+        reconnectBtn.textContent = '連線中…';
+      }
+      setStatus('○ 重新連線中…', 'reconnecting');
+      reconnectTimer = setTimeout(() => {
+        markDisconnected('仍無法連線，目前保留最後一次有效人數，請稍後再試。');
+      }, 5000);
+    }
+
+    source = new EventSource('/events');
+    source.onerror = () => {
+      markDisconnected();
+    };
+    source.onmessage = event => {
+      let data;
+      try {
+        data = JSON.parse(event.data);
+      } catch {
+        markDisconnected();
+        return;
+      }
+      if (!data || !Array.isArray(data.venues)) {
+        markDisconnected();
+        return;
+      }
+      clearTimeout(reconnectTimer);
+      const syncedAt = Date.now();
+      data.venues.forEach(updateCard);
+      saveLastValidSnapshot(data, syncedAt);
+      document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
+      applyFilter();
+      updateAnnouncementVisibility();
+      updateSyncTime(syncedAt);
+      if (stale) stale.hidden = true;
+      if (offlineBanner) offlineBanner.hidden = true;
+      if (dashboard) dashboard.classList.remove('is-stale');
+      resetReconnectButton();
+      setStatus('● 即時更新中', 'live');
+    };
+  }
+
+  if (reconnectBtn) {
+    reconnectBtn.addEventListener('click', () => connectLive({ manual: true }));
+  }
+  window.addEventListener('offline', () => markDisconnected());
+  window.addEventListener('online', () => {
+    if (offlineBanner && !offlineBanner.hidden) connectLive({ manual: true });
+  });
+
+  connectLive();
 })();

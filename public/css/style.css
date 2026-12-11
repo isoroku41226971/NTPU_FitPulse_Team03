@@ -33,7 +33,32 @@
 .dashboard-toolbar-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
 .live-status { font-size: 13px; color: #4b5563; margin: 0; }
 .live-status[data-state="live"] { color: #187238; font-weight: 700; }
+.live-status[data-state="disconnected"],
+.live-status[data-state="reconnecting"] { color: #b45309; font-weight: 600; }
 .last-sync { margin: 0; font-size: 13px; color: #4b5563; font-variant-numeric: tabular-nums; }
+.notice-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  background: #fffbeb;
+  border-left: 4px solid #d97706;
+  color: #92400e;
+}
+.notice-stale[hidden] { display: none; }
+.offline-banner-text {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.venue-dashboard.is-stale .venue-card {
+  opacity: .82;
+  outline: 1px dashed #d97706;
+}
 .venue-filter label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
 .crowd-legend {
   display: flex;
