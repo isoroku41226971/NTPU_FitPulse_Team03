@@ -4,17 +4,13 @@
   <div class="bulletin-heading">
     <h2 id="bulletin-title">最新公告</h2>
     <% if (locals.currentUser?.role === 'staff') { %><a href="/staff/bulletins">管理公告</a><% } %>
+    <button id="bulletin-pause" type="button" aria-label="暫停輪播" title="暫停輪播" hidden>⏸</button>
   </div>
-  <ul id="bulletin-items">
+  <ul id="bulletin-items" aria-description="可左右滑動，或按左右方向鍵切換公告">
     <% for (const item of bulletins) { %>
       <li data-id="<%= item.id %>" data-ends-at="<%= item.endsAt %>"><%= item.text %></li>
     <% } %>
   </ul>
-  <div id="bulletin-controls" hidden>
-    <button id="bulletin-pause" type="button">暫停輪播</button>
-    <button id="bulletin-next" type="button">下一則</button>
-    <span id="bulletin-position"></span>
-  </div>
 </section>
 
 <section class="venue-dashboard" aria-labelledby="dashboard-title">
