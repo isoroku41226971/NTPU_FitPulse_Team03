@@ -73,11 +73,13 @@
     card.className = card.className.replace(/\bcrowd-\w+/, 'crowd-' + venue.crowd);
     card.dataset.venueStatus = venue.display_status;
 
-    const summary = venue.name + '：' + venue.current_count + ' / ' + venue.capacity + ' 人';
+    const closed = venue.display_status === 'closed' || venue.display_status === 'maintenance';
+    const suffix = closed ? ' 人' : ' / ' + venue.capacity + ' 人';
+    const summary = venue.name + '：' + (closed ? '目前在場 ' : '') + venue.current_count + suffix;
     const count = card.querySelector('.venue-count');
     count.setAttribute('aria-label', summary);
     count.querySelector('strong').textContent = venue.current_count;
-    count.querySelector('span').textContent = ' / ' + venue.capacity + ' 人';
+    count.querySelector('span').textContent = suffix;
 
     const meter = card.querySelector('meter');
     meter.max = venue.capacity;
