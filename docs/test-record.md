@@ -134,6 +134,14 @@ message and the dashboard remained 0. No console errors on the success tab.
 | S9-03 | S9（AC3） | 1. 重新開始（刪除 `data/`）。幫「示範學生 03」check-in、check-out 兩次<br>2. 第 3 次 check-in 後按 Check-out<br>3. 再幫「示範學生 03」check-in | 第 3 步被拒絕並顯示已達每日上限 3 次（check-out 不會退回次數） | 全新空資料庫下「示範學生 03」於重訓室完成 3 次 check-in 與 check-out；第 4 次 check-in 到羽球場回傳 HTTP 409 並顯示「示範學生 03 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」 | Pass | 游竣丞 / 2026-12-12 | [check-out 不退回次數截圖](evidence/s9/s9-03-checkout-no-refund.png) |
 | S9-04 | S9（AC2） | 1. 接 S9-01，停止伺服器，執行<br>`node -e "const {db}=require('./src/db'); db.prepare(\"UPDATE visits SET checked_in_at = datetime(checked_in_at, '-1 day'), checked_out_at = datetime(checked_out_at, '-1 day')\").run()"`<br>把所有紀錄改成昨天，再 `npm start`<br>2. 幫「示範學生 01」check-in | 成功（隔天重新計算）；之後當天仍然最多 3 次 | 將所有 `visits` 紀錄改為前一天並重啟伺服器後，「示範學生 01」成功 check-in 到重訓室（顯示「已為 示範學生 01（student01）check-in 到重訓室」）；接續再完成 2 次 check-in／check-out 達 3 次後，第 4 次嘗試 check-in 再次回傳 HTTP 409 並顯示達每日上限 3 次 | Pass | 游竣丞 / 2026-12-12 | [隔天重置成功入場截圖](evidence/s9/s9-04-next-day-reset.png) |
 
+## S25 / FP-90 驗收測試紀錄 (FP-93) — 2026-12-12
+
+在 Draft PR #27（`feature/FP-90-venue-change-log` commit `f84f39d`）本機獨立執行：`npm test` 50/50 通過（含 `test/venue-logs.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
