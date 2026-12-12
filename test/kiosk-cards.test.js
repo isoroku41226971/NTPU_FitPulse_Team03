@@ -332,8 +332,16 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
     assert.equal((await request(route, student1Cookie, { venue_id: 1, card_uid: 'X', identifier: 'student01', password: STUDENT_PASSWORD })).status, 403);
   }
 
-  // Kiosk page renders distinct Check-in, Check-out, and Bind zones, showing ONLY the selected zone
+  // Check-in, Check-out, and Bind zone switcher appears at top, and venue selector lives only inside Check-in
   const pageHtml = await (await request('/kiosk', kioskCookie)).text();
+  assert.match(pageHtml, /class="kiosk-zone-switcher"[\s\S]*class="kiosk-venue-section"/);
+  assert.match(pageHtml, /id="kiosk-checkin-zone"[\s\S]*class="kiosk-venue-section"[\s\S]*id="kiosk-checkout-zone"/);
+  const checkoutSection = pageHtml.match(/<section id="kiosk-checkout-zone"[\s\S]*?<\/section>/)[0];
+  const bindSection = pageHtml.match(/<section id="kiosk-bind-zone"[\s\S]*?<\/section>/)[0];
+  assert.doesNotMatch(checkoutSection, /kiosk-venue-section/);
+  assert.doesNotMatch(checkoutSection, /name="venue_id"/);
+  assert.doesNotMatch(bindSection, /kiosk-venue-section/);
+
   assert.match(pageHtml, /id="kiosk-checkin-zone"/);
   assert.match(pageHtml, /Check-in 進場區/);
   assert.match(pageHtml, /action="\/kiosk\/check-in\/card"/);
@@ -361,11 +369,11 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   assert.equal((await request('/card/bind', student1Cookie, { card_uid: 'ZONE0001' })).status, 303);
 
   // Check-out fails if student is not inside any venue
-  const emptyOutCard = await request('/kiosk/check-out/card', kioskCookie, { venue_id: 1, card_uid: 'ZONE0001' });
+  const emptyOutCard = await request('/kiosk/check-out/card', kioskCookie, { card_uid: 'ZONE0001' });
   assert.equal(emptyOutCard.status, 409);
   assert.match(await emptyOutCard.text(), /目前不在任何場地內/);
 
-  // Check-in card checks student01 into venue 1, and repeats are rejected instead of toggling out
+  // Check-in card checks student01 into venue 1, rejects repeat at venue 1 and rejects entering a 2nd venue
   const inCard = await request('/kiosk/check-in/card', kioskCookie, { venue_id: 1, card_uid: 'ZONE0001' });
   assert.equal(inCard.status, 303);
   assert.match(inCard.headers.get('location'), /zone=checkin&checkin_mode=card&action=in/);
@@ -376,29 +384,33 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   assert.match(await dupInCard.text(), /Check-out 離場區/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 1').get().current_count, 1);
 
-  // Check-out at wrong venue (2 instead of 1) returns 409 without checking out
-  const wrongVenueOut = await request('/kiosk/check-out/card', kioskCookie, { venue_id: 2, card_uid: 'ZONE0001' });
-  assert.equal(wrongVenueOut.status, 409);
-  assert.match(await wrongVenueOut.text(), /重訓室/);
-  assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 1').get().current_count, 1);
+  const secondVenueIn = await request('/kiosk/check-in/card', kioskCookie, { venue_id: 2, card_uid: 'ZONE0001' });
+  assert.equal(secondVenueIn.status, 409);
+  assert.match(await secondVenueIn.text(), /目前已在重訓室/);
 
-  // Check-out card succeeds at venue 1
-  const outCard = await request('/kiosk/check-out/card', kioskCookie, { venue_id: 1, card_uid: 'ZONE0001' });
+  // Check-out card succeeds WITHOUT venue_id (even if a different venue_id were sent), auto-detecting 重訓室
+  const outCard = await request('/kiosk/check-out/card', kioskCookie, { card_uid: 'ZONE0001' });
   assert.equal(outCard.status, 303);
-  assert.match(outCard.headers.get('location'), /zone=checkout&checkout_mode=card&action=out/);
+  const outCardLocation = outCard.headers.get('location');
+  assert.match(outCardLocation, /^\/kiosk\?zone=checkout&checkout_mode=card&action=out&visit_id=/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 1').get().current_count, 0);
+  const outCardFollow = await (await request(outCardLocation, kioskCookie)).text();
+  assert.match(outCardFollow, /離開 重訓室/);
 
-  // Check-in / Check-out account mode requires student password verification
+  // Check-in / Check-out account mode requires student password verification and checks out without venue_id
   assert.equal((await request('/kiosk/check-in/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: 'wrong' })).status, 401);
   const inAcct = await request('/kiosk/check-in/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: STUDENT_PASSWORD });
   assert.equal(inAcct.status, 303);
   assert.match(inAcct.headers.get('location'), /zone=checkin&checkin_mode=account&action=in/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 2').get().current_count, 1);
 
-  assert.equal((await request('/kiosk/check-out/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: '' })).status, 400);
-  assert.equal((await request('/kiosk/check-out/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: 'wrong' })).status, 401);
-  const outAcct = await request('/kiosk/check-out/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: STUDENT_PASSWORD });
+  assert.equal((await request('/kiosk/check-out/account', kioskCookie, { identifier: 'student02', password: '' })).status, 400);
+  assert.equal((await request('/kiosk/check-out/account', kioskCookie, { identifier: 'student02', password: 'wrong' })).status, 401);
+  const outAcct = await request('/kiosk/check-out/account', kioskCookie, { identifier: 'student02', password: STUDENT_PASSWORD });
   assert.equal(outAcct.status, 303);
-  assert.match(outAcct.headers.get('location'), /zone=checkout&checkout_mode=account&action=out/);
+  const outAcctLocation = outAcct.headers.get('location');
+  assert.match(outAcctLocation, /^\/kiosk\?zone=checkout&checkout_mode=account&action=out&visit_id=/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 2').get().current_count, 0);
+  const outAcctFollow = await (await request(outAcctLocation, kioskCookie)).text();
+  assert.match(outAcctFollow, /離開 羽球場/);
 });

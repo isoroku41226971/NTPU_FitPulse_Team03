@@ -642,6 +642,8 @@ body:has(#student-drawer[open]) { overflow: hidden; }
 .kiosk-zone-in { border-top-color: #15803d; }
 .kiosk-zone-out { border-top-color: #d97706; }
 .kiosk-zone-bind { border-top-color: #0284c7; }
+.kiosk-zone .kiosk-section-label { margin-top: 0; }
+.kiosk-zone-note { margin: 0 0 14px; font-size: 13px; color: #4b5563; }
 .kiosk-zone-head {
   display: flex;
   align-items: center;

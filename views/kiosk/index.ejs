@@ -11,38 +11,12 @@
   <div class="kiosk-header">
     <div>
       <h1 id="kiosk-title">學生自助登記站</h1>
-      <p class="lead">站點帳號：<%= currentUser.name %>（<%= currentUser.username %>）。先選擇場地與操作區（進場、離場或綁卡），畫面會只顯示目前選中的區域。</p>
+      <p class="lead">站點帳號：<%= currentUser.name %>（<%= currentUser.username %>）。先選擇操作區（進場、離場或綁卡）；只有進場需要選擇場地，離場會自動依學生目前所在場地辦理。</p>
     </div>
   </div>
-
-  <div class="kiosk-venue-section" aria-label="選擇目前登記場地">
-    <p class="kiosk-section-label">1. 選擇本登記站場地</p>
-    <div class="kiosk-venue-tabs">
-      <% for (const venue of venues) {
-           const active = activeVenue && venue.venue_id === activeVenue.venue_id;
-      %>
-        <a
-          class="kiosk-venue-tab <%= active ? 'is-active' : '' %>"
-          data-kiosk-venue="<%= venue.venue_id %>"
-          href="/kiosk?venue_id=<%= venue.venue_id %>&zone=<%= zone %>&checkin_mode=<%= checkinMode %>&checkout_mode=<%= checkoutMode %>"
-          aria-current="<%= active ? 'true' : 'false' %>"
-        >
-          <strong><%= venue.name %></strong>
-          <span><%= venue.current_count %> / <%= venue.capacity %> 人 · <%= venue.availability %></span>
-        </a>
-      <% } %>
-    </div>
-  </div>
-
-  <% if (message) { %>
-    <div id="kiosk-feedback" class="notice notice-success kiosk-feedback" role="status"><%= message %></div>
-  <% } %>
-  <% if (error) { %>
-    <div id="kiosk-feedback" class="notice notice-error kiosk-feedback" role="alert"><%= error %></div>
-  <% } %>
 
   <div class="kiosk-mode-section">
-    <p class="kiosk-section-label">2. 選擇操作區（目前場地：<strong><%= activeVenue ? activeVenue.name : '未選擇' %></strong>）</p>
+    <p class="kiosk-section-label">1. 選擇操作區</p>
     <div id="reader-status" class="reader-status muted" data-reader-role="kiosk" data-state="idle" role="status">正在檢查本機讀卡機…</div>
     <div class="kiosk-zone-switcher" role="tablist" aria-label="選擇登記站操作區">
       <button
@@ -58,7 +32,7 @@
           <span class="kiosk-choice-active-pill">目前顯示</span>
         </span>
         <span class="kiosk-choice-title">進場登記</span>
-        <span class="kiosk-choice-desc">刷卡進場／帳密進場</span>
+        <span class="kiosk-choice-desc">選擇場地後刷卡／帳密進場</span>
       </button>
 
       <button
@@ -74,7 +48,7 @@
           <span class="kiosk-choice-active-pill">目前顯示</span>
         </span>
         <span class="kiosk-choice-title">離場登記</span>
-        <span class="kiosk-choice-desc">刷卡離場／帳密離場</span>
+        <span class="kiosk-choice-desc">免選場地，自動辨識場地離場</span>
       </button>
 
       <button
@@ -94,11 +68,37 @@
       </button>
     </div>
 
+    <% if (message) { %>
+      <div id="kiosk-feedback" class="notice notice-success kiosk-feedback" role="status"><%= message %></div>
+    <% } %>
+    <% if (error) { %>
+      <div id="kiosk-feedback" class="notice notice-error kiosk-feedback" role="alert"><%= error %></div>
+    <% } %>
+
     <div class="kiosk-stage">
       <section id="kiosk-checkin-zone" class="kiosk-zone kiosk-zone-in <%= zone === 'checkin' ? 'is-active-zone' : '' %>" data-kiosk-zone="checkin" aria-labelledby="kiosk-checkin-heading" <%= zone === 'checkin' ? '' : 'hidden' %>>
         <div class="kiosk-zone-head">
           <span class="kiosk-zone-badge kiosk-zone-badge-in">Check-in 進場區</span>
           <h2 id="kiosk-checkin-heading">進場登記</h2>
+        </div>
+
+        <div class="kiosk-venue-section" aria-label="選擇目前進場場地">
+          <p class="kiosk-section-label">2. 選擇進場場地（目前場地：<strong><%= activeVenue ? activeVenue.name : '未選擇' %></strong>）</p>
+          <div class="kiosk-venue-tabs">
+            <% for (const venue of venues) {
+                 const active = activeVenue && venue.venue_id === activeVenue.venue_id;
+            %>
+              <a
+                class="kiosk-venue-tab <%= active ? 'is-active' : '' %>"
+                data-kiosk-venue="<%= venue.venue_id %>"
+                href="/kiosk?venue_id=<%= venue.venue_id %>&zone=checkin&checkin_mode=<%= checkinMode %>&checkout_mode=<%= checkoutMode %>"
+                aria-current="<%= active ? 'true' : 'false' %>"
+              >
+                <strong><%= venue.name %></strong>
+                <span><%= venue.current_count %> / <%= venue.capacity %> 人 · <%= venue.availability %></span>
+              </a>
+            <% } %>
+          </div>
         </div>
 
         <div class="kiosk-mode-tabs" role="tablist" aria-label="Check-in 報到模式">
@@ -144,6 +144,7 @@
           <span class="kiosk-zone-badge kiosk-zone-badge-out">Check-out 離場區</span>
           <h2 id="kiosk-checkout-heading">離場登記</h2>
         </div>
+        <p class="kiosk-zone-note">免選場地：刷卡或驗證帳密後，系統會自動辨識學生目前所在場地並辦理離場。</p>
 
         <div class="kiosk-mode-tabs" role="tablist" aria-label="Check-out 離場模式">
           <button type="button" class="kiosk-mode-tab <%= checkoutMode === 'card' ? 'is-active' : '' %>" role="tab" aria-selected="<%= checkoutMode === 'card' %>" data-kiosk-zone-tab="checkout" data-kiosk-mode="card">刷卡模式</button>
@@ -152,7 +153,6 @@
 
         <div class="kiosk-panel" data-kiosk-panel="checkout-card" <%= checkoutMode === 'card' ? '' : 'hidden' %>>
           <form class="report-form" method="post" action="/kiosk/check-out/card">
-            <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
             <div class="field">
               <label for="kiosk-checkout-card-uid">感應學生證／卡片內碼</label>
               <input id="kiosk-checkout-card-uid" name="card_uid" type="text" autocomplete="off" value="<%= values.checkout_card_uid || '' %>" placeholder="請將學生證靠上讀卡機感應（或輸入卡號測試）" required <%= zone === 'checkout' && checkoutMode === 'card' ? 'autofocus' : '' %>>
@@ -166,7 +166,6 @@
 
         <div class="kiosk-panel" data-kiosk-panel="checkout-account" <%= checkoutMode === 'account' ? '' : 'hidden' %>>
           <form class="report-form" method="post" action="/kiosk/check-out/account">
-            <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
             <div class="field">
               <label for="kiosk-checkout-identifier">學生帳號或學號</label>
               <input id="kiosk-checkout-identifier" name="identifier" type="text" autocomplete="off" value="<%= values.checkout_identifier || '' %>" placeholder="例如：student01 或學號 00000001" required <%= zone === 'checkout' && checkoutMode === 'account' ? 'autofocus' : '' %>>
@@ -190,7 +189,6 @@
         </div>
         <div class="kiosk-panel" data-kiosk-panel="bind">
           <form class="report-form" method="post" action="/kiosk/bind">
-            <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
             <div class="field">
               <label for="kiosk-bind-username">學生帳號</label>
               <input id="kiosk-bind-username" name="username" type="text" autocomplete="off" value="<%= values.bind_username || '' %>" placeholder="例如：student01" required <%= zone === 'bind' ? 'autofocus' : '' %>>
