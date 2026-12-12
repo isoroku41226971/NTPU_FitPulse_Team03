@@ -10,6 +10,12 @@
   <div class="notice notice-error" role="alert"><%= error %></div>
 <% } %>
 
+<% const overstayCount = openVisits.filter(visit => visit.is_overstay).length; %>
+<% if (overstayCount > 0) { %>
+  <div class="notice notice-overstay" role="status">
+    目前有 <strong><%= overstayCount %></strong> 位學生在場超過 2 小時，請到<a href="/staff/check">進出場登記</a>確認是否忘記辦理 check-out。
+  </div>
+<% } %>
 <section class="notice" aria-label="進出場登記捷徑">
   <p>
     <strong>目前場內（<%= openVisits.length %> 人）</strong>
