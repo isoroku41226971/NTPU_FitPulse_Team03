@@ -118,6 +118,9 @@ db.transaction(() => {
   if (!db.pragma('table_info(venues)').some(column => column.name === 'availability_changed_at')) {
     db.exec('ALTER TABLE venues ADD COLUMN availability_changed_at INTEGER');
   }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'reopened_notice_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN reopened_notice_until INTEGER');
+  }
   if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
     db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');
   }

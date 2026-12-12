@@ -36,6 +36,19 @@ function venueStatusBulletins(now) {
     };
   });
 
+  const openNotices = db.prepare(`
+    SELECT venue_id, name, capacity, reopened_notice_until
+    FROM venues
+    WHERE availability = '開放中' AND temporary_capacity IS NULL AND reopened_notice_until > ?
+    ORDER BY reopened_notice_until DESC, venue_id
+  `).all(now).map(item => ({
+    id: -4000 - item.venue_id,
+    venueId: item.venue_id,
+    kind: 'open',
+    text: `${item.name}已正常開放（可用容量 ${item.capacity} 人，公告至 ${displayTaipeiMinute(item.reopened_notice_until)}）`,
+    endsAt: item.reopened_notice_until,
+  }));
+
   const upcomingClosures = listVenueClosureSchedules().map(item => ({
     id: -3000 - item.venue_id,
     venueId: item.venue_id,
@@ -45,11 +58,11 @@ function venueStatusBulletins(now) {
     text: `${item.name}預計${item.availability === '維護中' ? '維護停開' : '暫停開放'}（${displayTaipeiMinute(item.starts_at)} ～ ${displayTaipeiMinute(item.ends_at)}）：${item.reason}`,
     endsAt: item.starts_at,
   }));
-  return { activeClosures, capacityNotices, upcomingClosures };
+  return { activeClosures, openNotices, capacityNotices, upcomingClosures };
 }
 
 function publicBulletins(now = Date.now()) {
-  const { activeClosures, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
+  const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
   const publishedClosures = upcomingClosures.filter(item => item.publishesAt <= now);
   const scheduled = db.prepare(`
     SELECT b.bulletin_id, b.kind, b.message, b.starts_at, b.ends_at, v.name AS venue_name
@@ -65,19 +78,19 @@ function publicBulletins(now = Date.now()) {
     endsAt: item.ends_at,
   }));
 
-  return [...activeClosures, ...publishedClosures, ...capacityNotices, ...scheduled];
+  return [...activeClosures, ...openNotices, ...publishedClosures, ...capacityNotices, ...scheduled];
 }
 
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {
   const now = Date.now();
-  const { activeClosures, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
+  const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
   const items = db.prepare(`
     SELECT b.*, v.name AS venue_name FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
     WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.starts_at DESC
   `).all(now);
   const venues = db.prepare('SELECT venue_id, name FROM venues ORDER BY venue_id').all();
   res.status(status).render('staff/bulletins', {
-    title: '首頁跑馬燈', items, statusNotices: [...activeClosures, ...upcomingClosures, ...capacityNotices],
+    title: '首頁跑馬燈', items, statusNotices: [...activeClosures, ...openNotices, ...upcomingClosures, ...capacityNotices],
     venues, error, editing, taipeiMinute, displayTaipeiMinute, now,
   });
 }

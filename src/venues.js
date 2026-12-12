@@ -16,6 +16,7 @@ function seedVenues() {
 const availabilityOptions = ['開放中', '課程使用中', '維護中'];
 const closedAvailabilityOptions = ['課程使用中', '維護中'];
 const CLOSURE_NOTICE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const REOPEN_NOTICE_TTL_MS = 3 * 24 * 60 * 60 * 1000;
 
 function applyScheduledClosures(now) {
   const changes = db.prepare(`
@@ -86,14 +87,16 @@ function setAvailability(id, value) {
     UPDATE venues SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
       closure_reason = CASE WHEN availability <> ? THEN NULL ELSE closure_reason END,
       closure_until = CASE WHEN availability <> ? THEN NULL ELSE closure_until END,
+      reopened_notice_until = CASE WHEN ? <> '開放中' THEN NULL ELSE reopened_notice_until END,
       availability = ? WHERE venue_id = ?
-  `).run(value, Date.now(), value, value, value, id).changes;
+  `).run(value, Date.now(), value, value, value, value, id).changes;
 }
 
 function closeAllOpenVenues() {
   return db.prepare(`
     UPDATE venues
     SET availability_changed_at = ?,
+        reopened_notice_until = NULL,
         availability = '維護中'
     WHERE availability = '開放中'
   `).run(Date.now()).changes;
@@ -106,9 +109,10 @@ function setTemporaryCapacity(id, limit, options = {}) {
     UPDATE venues
     SET temporary_capacity = ?,
         temporary_capacity_until = ?,
-        temporary_capacity_reason = ?
+        temporary_capacity_reason = ?,
+        reopened_notice_until = CASE WHEN ? IS NOT NULL THEN NULL ELSE reopened_notice_until END
     WHERE venue_id = ? AND (? IS NULL OR ? <= capacity)
-  `).run(limit, until, reason, id, limit, limit).changes;
+  `).run(limit, until, reason, limit, id, limit, limit).changes;
 }
 
 function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
@@ -122,9 +126,10 @@ function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = n
           closure_until = NULL,
           temporary_capacity = NULL,
           temporary_capacity_until = NULL,
-          temporary_capacity_reason = NULL
+          temporary_capacity_reason = NULL,
+          reopened_notice_until = ?
       WHERE venue_id = ?
-    `).run(now, id).changes;
+    `).run(now, now + REOPEN_NOTICE_TTL_MS, id).changes;
   }
   if (mode === 'closed') {
     if (!closedAvailabilityOptions.includes(closedReason)) return 0;
@@ -136,7 +141,8 @@ function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = n
           closure_until = ?,
           temporary_capacity = NULL,
           temporary_capacity_until = NULL,
-          temporary_capacity_reason = NULL
+          temporary_capacity_reason = NULL,
+          reopened_notice_until = NULL
       WHERE venue_id = ?
     `).run(closedReason, now, closedReason, reason, until, id).changes;
   }
@@ -149,7 +155,8 @@ function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = n
           closure_until = NULL,
           temporary_capacity = ?,
           temporary_capacity_until = ?,
-          temporary_capacity_reason = ?
+          temporary_capacity_reason = ?,
+          reopened_notice_until = NULL
       WHERE venue_id = ? AND ? <= capacity
     `).run(now, temporaryCapacity, until ?? null, reason || null, id, temporaryCapacity).changes;
   }
@@ -171,7 +178,7 @@ function listVenues(now = Date.now()) {
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
            v.current_count, v.availability, v.temporary_capacity,
            v.temporary_capacity_until, v.temporary_capacity_reason,
-           v.availability_changed_at, v.closure_reason, v.closure_until,
+           v.availability_changed_at, v.closure_reason, v.closure_until, v.reopened_notice_until,
            a.message AS announcement, a.expires_at AS announcement_expires_at
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
@@ -221,6 +228,7 @@ module.exports = {
   listVenueClosureSchedules,
   nextVenueClosureScheduleEvent,
   CLOSURE_NOTICE_WINDOW_MS,
+  REOPEN_NOTICE_TTL_MS,
   expireTemporaryCapacities,
   closeAllOpenVenues,
 };
