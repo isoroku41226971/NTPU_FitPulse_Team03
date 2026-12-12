@@ -110,6 +110,15 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 | S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
+## S23 / FP-78 驗收測試紀錄 (FP-81) — 2026-12-12
+
+在 Draft PR #25（`feature/FP-78-reopen-favourites` commit `0545d65`）本機獨立執行：`npm test` 51/51 通過（含 `test/reopen-favorites.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S23-01 | S23 / FP-78 (FP-81) | 將羽球場切為「維護中」並發布涵蓋目前時間的「場地可能停開」排程，檢視免登入首頁 | 羽球場卡片顯示「預計 HH:MM 恢復開放」，恢復開放或到期後消失 | 羽球場卡片正確顯示「預計 HH:MM 恢復開放」；SSE 同步與到期消失由 `test/reopen-favorites.test.js` 驗證通過 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
+| S23-02 | S23 / FP-78 (FP-81) | 免登入在首頁點擊「排球場」收藏按鈕，檢查卡片順序並按 F5 重新整理 | 排球場移至看板第一位，重新整理後仍保留置頂順序 | 點擊收藏後排球場立即移至第 1 張卡片（`data-venue-id="4"`），重整後仍維持第 1 位 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
