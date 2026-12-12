@@ -1,8 +1,12 @@
-// Visits (FP-19): staff check-in. Check-out (FP-21) is added by its own story.
+// Visits: staff check-in (FP-19) and check-out (FP-21).
 // The headcount is stored in venues.current_count; a check-in inserts a visit row
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
+
+// Fair use (design rule, Sprint 2): each student can check in at most 3 times per
+// day, across all venues. Every check-in counts, so a check-out gives nothing back.
+const DAILY_CHECK_IN_LIMIT = 3;
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -64,16 +68,33 @@ const checkInTransaction = db.transaction((username, venueId) => {
     .get(user.user_id);
   if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
 
+  // "Today" is the server's local date, the same clock that fills checked_in_at,
+  // so the count starts again at local midnight.
+  const { used } = db
+    .prepare(`SELECT COUNT(*) AS used FROM visits
+      WHERE user_id = ? AND date(checked_in_at) = date('now', 'localtime')`)
+    .get(user.user_id);
+  if (used >= DAILY_CHECK_IN_LIMIT) {
+    return { error: 'daily-limit', user, venue, used, limit: DAILY_CHECK_IN_LIMIT };
+  }
+
   if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
   db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
+  // Waitlist (FP-51): a student who is now inside no longer waits for this venue.
+  db.prepare(`UPDATE waitlist_entries SET status = 'done', ended_at = datetime('now', 'localtime')
+    WHERE user_id = ? AND venue_id = ? AND status IN ('waiting', 'held')`).run(user.user_id, venue.venue_id);
   return { visit: getVisit(info.lastInsertRowid) };
 });
 
 // Check a student in to a venue. Returns { visit } on success, or { error } with
-// 'unknown-student', 'unknown-venue', 'already-inside' or 'full'. Nothing is saved on error.
-// `immediate` takes the write lock at the start, so two staff taking the last
-// place at the same time are handled one after the other.
+// 'unknown-student', 'unknown-venue', 'closed', 'already-inside', 'daily-limit' or
+// 'full'. Nothing is saved on error.
+// Last place (FP-25, S6): `immediate` takes the write lock before the capacity is read.
+// A second check-in from another connection waits for that lock, then reads the new
+// count and gets 'full'. With an ordinary (deferred) transaction it would read the old
+// count and then fail with SQLITE_BUSY, a 500 page for the staff.
+// test/concurrency.test.js checks this with real parallel connections.
 function checkIn(username, venueId) {
   const result = checkInTransaction.immediate(username, venueId);
   // After the commit: push the new headcount to open dashboards (FP-23).
@@ -81,4 +102,26 @@ function checkIn(username, venueId) {
   return result;
 }
 
-module.exports = { listStudents, listOpenVisits, getVisit, checkIn };
+// Target a specific visit, not just a student: an old form must never check out
+// a newer visit after that student has left and checked in again.
+const checkOutTransaction = db.transaction(visitId => {
+  const visit = getVisit(visitId);
+  if (!visit || visit.checked_out_at !== null) return { error: 'not-inside' };
+
+  db.prepare(`UPDATE visits SET checked_out_at = datetime('now', 'localtime')
+    WHERE visit_id = ? AND checked_out_at IS NULL`).run(visitId);
+  db.prepare('UPDATE venues SET current_count = current_count - 1 WHERE venue_id = ?')
+    .run(visit.venue_id);
+  return { visit: getVisit(visitId) };
+});
+
+// Serialize competing staff requests. Both writes commit together; failures
+// roll back both, and a repeated request cannot decrement the count again.
+// Closed venues still allow people to leave.
+function checkOut(visitId) {
+  const result = checkOutTransaction.immediate(visitId);
+  if (result.visit) notifyVenuesChanged();
+  return result;
+}
+
+module.exports = { DAILY_CHECK_IN_LIMIT, listStudents, listOpenVisits, getVisit, checkIn, checkOut };

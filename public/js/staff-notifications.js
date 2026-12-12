@@ -11,6 +11,7 @@
         indicator.dataset.count = count;
         indicator.textContent = '（' + count + ' 件待處理）';
       }
+      indicator.hidden = false;
     } catch {
       // Keep the last known count and try again on the next poll.
     } finally {
