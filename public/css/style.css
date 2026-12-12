@@ -496,6 +496,26 @@ a:hover { color: var(--brand); }
 }
 .kiosk-panel[hidden] { display: none; }
 .kiosk-feedback { font-size: 16px; font-weight: 600; }
+.reader-status {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--grey-fill);
+  font-size: 13px;
+}
+.reader-status[data-state="ready"],
+.reader-status[data-state="card_inserted"] {
+  background: #ecfdf5;
+  border-left: 4px solid #15803d;
+  color: #166534;
+  font-weight: 600;
+}
+.reader-status[data-state="card_mute"] {
+  background: #fffbeb;
+  border-left: 4px solid #d97706;
+  color: #92400e;
+  font-weight: 600;
+}
 
 /* Every transition above is switched off here — extend this list when adding motion */
 @media (prefers-reduced-motion: reduce) {

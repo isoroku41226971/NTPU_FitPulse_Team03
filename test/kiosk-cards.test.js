@@ -5,6 +5,7 @@ const app = require('../src/app');
 const { db } = require('../src/db');
 const { DEMO_KIOSKS, KIOSK_PASSWORD, STUDENT_PASSWORD, STAFF_PASSWORD } = require('../src/users');
 const { setAvailability, setTemporaryCapacity } = require('../src/venues');
+const { processReaderEvent, stopWatcher } = require('../src/pcsc-bridge');
 
 let server;
 let base;
@@ -46,6 +47,7 @@ before(async () => {
 });
 
 after(async () => {
+  stopWatcher();
   await new Promise(resolve => server.close(resolve));
   db.close();
 });
@@ -163,4 +165,91 @@ test('FP-97: kiosk supports card mode, account mode, and verified on-site card b
   // Enforces closed / full venue rules on kiosk too
   setAvailability(3, '維護中');
   assert.equal((await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02' })).status, 409);
+});
+
+test('FP-97: PC/SC reader SSE endpoint restricts access and streams card events with initial replay guard', async () => {
+  // Guest gets 401, staff gets 403
+  assert.equal((await request('/card-reader/events')).status, 401);
+  assert.equal((await request('/card-reader/events', staffCookie)).status, 403);
+
+  async function openReaderStream(cookie) {
+    const controller = new AbortController();
+    const res = await fetch(base + '/card-reader/events', {
+      signal: controller.signal,
+      headers: { Cookie: cookie },
+    });
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    return {
+      status: res.status,
+      contentType: res.headers.get('content-type'),
+      async next(ms = 1000) {
+        const deadline = Date.now() + ms;
+        for (;;) {
+          const end = buffer.indexOf('\n\n');
+          if (end !== -1) {
+            const block = buffer.slice(0, end);
+            buffer = buffer.slice(end + 2);
+            const data = block.split('\n').filter(line => line.startsWith('data: '));
+            if (data.length) return JSON.parse(data.map(line => line.slice(6)).join('\n'));
+            continue;
+          }
+          const left = deadline - Date.now();
+          if (left <= 0) throw new Error('no reader SSE message within ' + ms + ' ms');
+          const chunk = await Promise.race([
+            reader.read(),
+            new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), left)),
+          ]);
+          if (chunk.done) throw new Error('stream ended');
+          buffer += decoder.decode(chunk.value, { stream: true });
+        }
+      },
+      close() {
+        controller.abort();
+      },
+    };
+  }
+
+  const kioskStream = await openReaderStream(kioskCookie);
+  try {
+    assert.equal(kioskStream.status, 200);
+    assert.match(kioskStream.contentType, /^text\/event-stream/);
+    const initial = await kioskStream.next();
+    assert.equal(initial.initial, true);
+
+    processReaderEvent({ event: 'card_mute', reader: 'CASTLES EZ100PU 0' });
+    const muteMsg = await kioskStream.next();
+    assert.equal(muteMsg.event, 'card_mute');
+    assert.equal(muteMsg.initial, false);
+
+    processReaderEvent({
+      event: 'card_inserted',
+      reader: 'CASTLES EZ100PU 0',
+      cardType: 'NHI',
+      cardUid: 'NHI123456ABCDEF',
+    });
+    const insertedMsg = await kioskStream.next();
+    assert.equal(insertedMsg.event, 'card_inserted');
+    assert.equal(insertedMsg.cardUid, 'NHI123456ABCDEF');
+    assert.equal(insertedMsg.initial, false);
+
+    // Newly opened stream after redirect gets initial: true so it does not auto-submit again
+    const studentStream = await openReaderStream(student1Cookie);
+    try {
+      const replay = await studentStream.next();
+      assert.equal(replay.event, 'card_inserted');
+      assert.equal(replay.cardUid, 'NHI123456ABCDEF');
+      assert.equal(replay.initial, true);
+    } finally {
+      studentStream.close();
+    }
+
+    processReaderEvent({ event: 'card_removed', reader: 'CASTLES EZ100PU 0' });
+    const removedMsg = await kioskStream.next();
+    assert.equal(removedMsg.event, 'card_removed');
+    assert.equal(removedMsg.initial, false);
+  } finally {
+    kioskStream.close();
+  }
 });

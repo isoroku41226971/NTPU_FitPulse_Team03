@@ -25,6 +25,7 @@
 
 <section class="card-bind-section" aria-labelledby="card-bind-title">
   <h2 id="card-bind-title"><%= card ? '更換綁定卡片' : '新增卡片綁定' %></h2>
+  <div id="reader-status" class="reader-status muted" data-reader-role="student" data-state="idle" role="status">正在檢查本機讀卡機…</div>
   <form class="report-form" method="post" action="/card/bind">
     <div class="field">
       <label for="card-uid">卡片內碼 / 卡號（4–32 碼英數字）</label>
@@ -37,4 +38,5 @@
   </form>
 </section>
 
+<script src="/js/card-reader.js" defer></script>
 <%- include('partials/footer') %>

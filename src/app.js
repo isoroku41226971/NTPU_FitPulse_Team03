@@ -8,6 +8,7 @@ const { router: authRouter, loadUser, requireStaff, requireStudent, requireKiosk
 const staffRouter = require('./staff');
 const { studentCardRouter } = require('./cards');
 const { kioskRouter } = require('./kiosk');
+const { cardReaderRouter } = require('./pcsc-bridge');
 const { studentReports } = require('./reports');
 const { publicBulletins } = require('./bulletins');
 const { router: liveRouter } = require('./live');
@@ -31,6 +32,7 @@ app.use(authRouter);
 app.use('/reports', studentReports);
 app.use('/card', requireStudent, studentCardRouter);
 app.use('/kiosk', requireKiosk, kioskRouter);
+app.use('/card-reader', cardReaderRouter);
 
 app.get('/', (req, res) => {
   res.render('index', { title: '各場地人數看板', venues: listVenues(), bulletins: publicBulletins() });

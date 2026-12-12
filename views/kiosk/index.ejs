@@ -36,6 +36,7 @@
 
   <div class="kiosk-mode-section">
     <p class="kiosk-section-label">2. 選擇報到模式（目前場地：<strong><%= activeVenue ? activeVenue.name : '未選擇' %></strong>）</p>
+    <div id="reader-status" class="reader-status muted" data-reader-role="kiosk" data-state="idle" role="status">正在檢查本機讀卡機…</div>
     <div class="kiosk-mode-tabs" role="tablist" aria-label="報到模式">
       <button type="button" class="kiosk-mode-tab <%= mode === 'card' ? 'is-active' : '' %>" role="tab" aria-selected="<%= mode === 'card' %>" data-kiosk-mode-tab="card">刷卡模式</button>
       <button type="button" class="kiosk-mode-tab <%= mode === 'account' ? 'is-active' : '' %>" role="tab" aria-selected="<%= mode === 'account' %>" data-kiosk-mode-tab="account">輸入帳號模式</button>
@@ -94,4 +95,5 @@
 </section>
 
 <script src="/js/kiosk.js" defer></script>
+<script src="/js/card-reader.js" defer></script>
 <%- include('../partials/footer') %>
