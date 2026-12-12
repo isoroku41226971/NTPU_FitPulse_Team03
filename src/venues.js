@@ -48,7 +48,9 @@ function listVenues(now = Date.now()) {
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
            v.current_count, v.availability, v.temporary_capacity, v.availability_changed_at,
-           a.message AS announcement, a.expires_at AS announcement_expires_at
+           a.message AS announcement, a.expires_at AS announcement_expires_at,
+           (SELECT COUNT(*) FROM waitlist_entries w
+             WHERE w.venue_id = v.venue_id AND w.status IN ('waiting', 'held')) AS waitlist_count
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
     ORDER BY v.venue_id
@@ -57,6 +59,8 @@ function listVenues(now = Date.now()) {
     const ratio = venue.current_count / venue.capacity;
     const crowd = ratio >= 0.9 ? 'red' : ratio >= 0.6 ? 'yellow' : 'green';
     const canEnter = venue.availability === '開放中' && venue.current_count < venue.capacity;
+    // Waitlist (FP-51): only an open venue that is full can be waited for.
+    const canJoinWaitlist = venue.availability === '開放中' && venue.current_count >= venue.capacity;
     const admission = venue.availability === '開放中'
       ? (canEnter ? '開放中 · 可入場' : '開放中 · 已滿')
       : venue.availability;
@@ -65,7 +69,7 @@ function listVenues(now = Date.now()) {
       : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
     const changedAt = venue.availability_changed_at;
     const reopenAt = venue.availability !== '開放中' ? reopenings.get(venue.venue_id) ?? null : null;
-    return { ...venue, canEnter, admission, crowd, label,
+    return { ...venue, canEnter, canJoinWaitlist, admission, crowd, label,
       reopen_at: reopenAt, reopen_label: reopenAt === null ? null : reopenLabel(reopenAt, now),
       availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };
   });

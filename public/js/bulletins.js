@@ -14,11 +14,17 @@
   let timer;
   let drag = null;
   let paused = reducedMotion.matches;
+  const levelLabels = {
+    closure: '緊急休館',
+    capacity: '容量調整',
+    venue: '場地公告',
+    campus: '一般資訊',
+  };
   let entries = Array.from(list.children, item => ({
     id: Number(item.dataset.id),
     kind: item.dataset.kind || 'campus',
     text: item.textContent,
-    endsAt: Number(item.dataset.endsAt),
+    endsAt: item.dataset.endsAt ? Number(item.dataset.endsAt) : null,
   }));
 
   function showMessage(text, direction) {
@@ -48,7 +54,7 @@
   function render(step = 0, direction = step > 0 ? 'left' : 'right') {
     clearTimeout(timer);
     const now = Date.now();
-    const active = entries.filter(entry => entry.endsAt > now);
+    const active = entries.filter(entry => !entry.endsAt || entry.endsAt > now);
     region.hidden = !active.length;
     const canSwitch = active.length > 1;
     list.tabIndex = canSwitch ? 0 : -1;
@@ -67,16 +73,17 @@
     const selectedIndex = index < 0 ? 0 : (index + step + active.length) % active.length;
     const selected = active[selectedIndex];
     currentId = selected.id;
-    const kind = selected.kind === 'closure' ? 'closure' : 'campus';
+    const kind = levelLabels[selected.kind] ? selected.kind : 'campus';
     region.dataset.kind = kind;
-    if (level) level.textContent = kind === 'closure' ? '緊急休館' : '一般資訊';
+    if (level) level.textContent = levelLabels[kind];
     if (position) position.textContent = (selectedIndex + 1) + ' / ' + active.length;
     showMessage(selected.text, direction);
 
-    const nextExpiry = Math.min(...active.map(entry => entry.endsAt)) - now;
+    const expiries = active.filter(entry => entry.endsAt).map(entry => entry.endsAt - now);
+    const nextExpiry = expiries.length ? Math.min(...expiries) : Infinity;
     if (!paused && !drag && canSwitch && nextExpiry > rotationMs) {
       timer = setTimeout(() => render(1, 'right'), rotationMs);
-    } else {
+    } else if (Number.isFinite(nextExpiry)) {
       timer = setTimeout(() => render(), Math.min(nextExpiry, 2147483647));
     }
   }

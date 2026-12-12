@@ -1,9 +1,10 @@
 <%- include('partials/header') %>
 
+<% const bulletinLevels = { closure: '緊急休館', capacity: '容量調整', venue: '場地公告', campus: '一般資訊' }; %>
 <section id="dashboard-bulletins" data-kind="<%= bulletins[0]?.kind || 'campus' %>" aria-labelledby="bulletin-title" <%= bulletins.length ? '' : 'hidden' %>>
   <div class="bulletin-heading">
     <h2 id="bulletin-title">最新公告</h2>
-    <span id="bulletin-level" class="bulletin-level"><%= bulletins[0]?.kind === 'closure' ? '緊急休館' : '一般資訊' %></span>
+    <span id="bulletin-level" class="bulletin-level"><%= bulletinLevels[bulletins[0]?.kind] || '一般資訊' %></span>
     <% if (locals.currentUser?.role === 'staff') { %><a href="/staff/bulletins">管理公告</a><% } %>
     <div id="bulletin-controls" class="bulletin-controls" <%= bulletins.length < 2 ? 'hidden' : '' %>>
       <span id="bulletin-position" class="bulletin-position">1 / <%= Math.max(bulletins.length, 1) %></span>
@@ -14,18 +15,20 @@
   </div>
   <ul id="bulletin-items" aria-description="可左右滑動，或按左右方向鍵切換公告">
     <% for (const item of bulletins) { %>
-      <li data-id="<%= item.id %>" data-kind="<%= item.kind %>" data-ends-at="<%= item.endsAt %>"><%= item.text %></li>
+      <li data-id="<%= item.id %>" data-kind="<%= item.kind %>" data-ends-at="<%= item.endsAt ?? '' %>"><%= item.text %></li>
     <% } %>
   </ul>
 </section>
 
-<section class="venue-dashboard" aria-labelledby="dashboard-title">
+<section class="venue-dashboard" aria-labelledby="dashboard-title" data-student="<%= student %>">
   <div class="dashboard-header">
     <div class="dashboard-title-row">
       <h1 id="dashboard-title">各場地人數看板</h1>
       <span class="demo-label">Demo data · 虛構示範資料</span>
     </div>
     <p class="dashboard-subtitle">出門前，先看看哪裡還有空間。免登入查看，櫃台 check-in / check-out 後自動更新。</p>
+  <% if (message) { %><p class="notice notice-success" role="status"><%= message %></p><% } %>
+  <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
   </div>
   <div class="dashboard-toolbar">
     <div class="dashboard-toolbar-meta">
@@ -35,6 +38,13 @@
     <div id="venue-filter" class="venue-filter" hidden>
       <label><input id="available-only" type="checkbox"> 只看現在可入場的場地</label>
     </div>
+  </div>
+  <div id="offline-banner" class="notice notice-stale" role="alert" hidden>
+    <p class="offline-banner-text">
+      <strong>連線中斷，資料可能已過期</strong>
+      <span id="offline-banner-detail">目前保留最後一次有效人數，請勿視為即時資料。</span>
+    </p>
+    <button id="reconnect-live" class="btn" type="button">重新連線</button>
   </div>
   <ul class="crowd-legend" aria-label="擁擠度顏色說明">
     <li class="crowd-legend-item crowd-green"><span class="legend-dot" aria-hidden="true"></span>低於 60%</li>
@@ -63,6 +73,20 @@
             <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
           </p>
           <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
+          <p class="venue-waitlist">候補 <span class="waitlist-count"><%= venue.waitlist_count %></span> 人</p>
+          <% if (student) { const mine = waitlist.find(entry => entry.venue_id === venue.venue_id); %>
+            <div class="waitlist-mine" <%= mine ? '' : 'hidden' %>>
+              <p>你排第 <strong class="waitlist-position"><%= mine ? mine.position : '' %></strong> 位</p>
+              <form method="post" action="/waitlist/cancel">
+                <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
+                <button type="submit" class="btn" aria-label="取消<%= venue.name %>的候補">取消候補</button>
+              </form>
+            </div>
+            <form class="waitlist-join" method="post" action="/waitlist" <%= !mine && venue.canJoinWaitlist ? '' : 'hidden' %>>
+              <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
+              <button type="submit" class="btn" aria-label="加入<%= venue.name %>的候補">加入候補</button>
+            </form>
+          <% } %>
         </div>
         <div class="venue-card-footer">
           <p class="crowd-status"><span aria-hidden="true">●</span> <span class="crowd-label"><%= venue.label %></span></p>
