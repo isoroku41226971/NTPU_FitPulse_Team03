@@ -147,6 +147,21 @@ db.exec(`
     BEGIN
       INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
     END;
+  CREATE TABLE IF NOT EXISTS venue_setting_logs (
+    log_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id       INTEGER NOT NULL REFERENCES venues(venue_id),
+    setting_type   TEXT    NOT NULL CHECK (setting_type IN ('availability', 'capacity', 'announcement')),
+    action         TEXT    NOT NULL,
+    previous_value TEXT    NOT NULL DEFAULT '',
+    new_value      TEXT    NOT NULL DEFAULT '',
+    detail         TEXT    NOT NULL DEFAULT '',
+    changed_by     INTEGER REFERENCES users(user_id),
+    changed_at     INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_time
+    ON venue_setting_logs (changed_at DESC, log_id DESC);
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_venue
+    ON venue_setting_logs (venue_id, setting_type, changed_at DESC);
 `);
 
 // Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.

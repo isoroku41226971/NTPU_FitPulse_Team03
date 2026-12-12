@@ -548,6 +548,33 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
   .home-card { width: 100%; max-width: 320px; }
 }
 
+.venue-logs-summary {
+  margin: 20px 0 24px;
+  padding: 18px 20px;
+  border-radius: 8px;
+  background: var(--grey-fill);
+}
+.venue-logs-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.venue-logs-header h2, .venue-logs-header p { margin: 0; }
+.log-type-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+}
+.log-type-badge[data-type="capacity"] { background: #fef3c7; color: #92400e; }
+.log-type-badge[data-type="announcement"] { background: #e0f2fe; color: #0369a1; }
+
 /* Every transition above is switched off here — extend this list when adding motion */
 @media (prefers-reduced-motion: reduce) {
   .site-header .brand, .site-header-nav a, .site-header-account a, .nav-logout button, .btn,

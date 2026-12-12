@@ -146,6 +146,14 @@ message and the dashboard remained 0. No console errors on the success tab.
 | S10-04 | S10 / FP-13 (FP-58) | 同日再次執行 `node scripts/seed-peak-hours.js`，比對圖表數值與即時場地人數/visits | 重複執行具冪等性（數值一致），不影響公開看板人數與真實 `visits` | 再次執行仍為 11,614 筆且圖表數值完全一致；`venues.current_count` 維持 `[0,0,0,0]`、`visits` 為 0 | Pass | 彭權毅 / 2026-12-12 | `scripts/seed-peak-hours.js` 重複執行實測 |
 | S10-05 | S10 / FP-13 (FP-58) | 以 375px 手機寬度開啟 `/staff/peak-hours?venue=1` | 場地選單與查看按鈕可操作，表格區域可水平捲動，整頁無水平溢出 | 375px 寬度下 `documentElement.scrollWidth <= innerWidth`（無整頁溢出），表格容器可水平捲動且選單可操作 | Pass | 彭權毅 / 2026-12-12 | [375px 手機畫面](evidence/s10/s10-05-mobile.jpg) |
 
+## S25 / FP-90 驗收測試紀錄 (FP-93) — 2026-12-12
+
+在 Draft PR #27（`feature/FP-90-venue-change-log` commit `f84f39d`）本機獨立執行：`npm test` 50/50 通過（含 `test/venue-logs.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
