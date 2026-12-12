@@ -122,6 +122,7 @@ function renderKiosk(res, {
   checkinMode = 'card',
   checkoutMode = 'card',
   mode = null,
+  feedback = null,
   message = null,
   error = null,
   values = {},
@@ -143,6 +144,7 @@ function renderKiosk(res, {
     checkinMode: resolvedCheckinMode,
     checkoutMode: resolvedCheckoutMode,
     mode: resolvedMode,
+    feedback,
     message,
     error,
     values,
@@ -287,13 +289,33 @@ kioskRouter.get('/', (req, res) => {
   const visitId = parseId(req.query.visit_id);
   const visit = visitId && getVisit(visitId);
 
+  let feedback = null;
   let message = null;
   if (visit && action === 'in') {
-    message = `已完成 Check-in 進場登記：${visit.display_name}（${visit.username}）進入 ${visit.venue_name}`;
+    feedback = {
+      kind: 'in',
+      badge: '✓ 進場成功 · Check-in',
+      headline: `${visit.display_name}（${visit.username}）已進入 ${visit.venue_name}`,
+      detail: `已完成 Check-in 進場登記 · 進場時間：${visit.checked_in_at}`,
+    };
+    message = `${feedback.detail}（${feedback.headline}）`;
   } else if (visit && action === 'out') {
-    message = `已完成 Check-out 離場登記：${visit.display_name}（${visit.username}）離開 ${visit.venue_name}（${visit.checked_out_at}）`;
+    feedback = {
+      kind: 'out',
+      badge: '✓ 離場成功 · Check-out',
+      headline: `${visit.display_name}（${visit.username}）已離開 ${visit.venue_name}`,
+      detail: `已完成 Check-out 離場登記 · 離場時間：${visit.checked_out_at}`,
+    };
+    message = `${feedback.detail}（${feedback.headline}）`;
   } else if (typeof req.query.bound === 'string' && req.query.bound.trim()) {
-    message = `已為 ${req.query.bound.trim()} 綁定卡片，現在可直接選擇刷卡進場或刷卡離場。`;
+    const boundTarget = req.query.bound.trim();
+    feedback = {
+      kind: 'bind',
+      badge: '✓ 綁卡成功',
+      headline: `已為 ${boundTarget} 綁定卡片`,
+      detail: '現在可直接選擇「進場登記」或「離場登記」刷卡使用。',
+    };
+    message = `${feedback.headline}，${feedback.detail}`;
   }
 
   renderKiosk(res, {
@@ -302,6 +324,7 @@ kioskRouter.get('/', (req, res) => {
     checkinMode,
     checkoutMode,
     mode: legacyMode ? normalizeMode(legacyMode) : null,
+    feedback,
     message,
   });
 });

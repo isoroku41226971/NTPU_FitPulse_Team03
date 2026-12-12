@@ -68,11 +68,24 @@
       </button>
     </div>
 
-    <% if (message) { %>
+    <% if (feedback) { %>
+      <div id="kiosk-feedback" class="notice notice-success kiosk-feedback kiosk-feedback-<%= feedback.kind %>" data-feedback-kind="<%= feedback.kind %>" role="status">
+        <div class="kiosk-feedback-head">
+          <span class="kiosk-feedback-badge"><%= feedback.badge %></span>
+        </div>
+        <p class="kiosk-feedback-title"><%= feedback.headline %></p>
+        <p class="kiosk-feedback-detail"><%= feedback.detail %></p>
+      </div>
+    <% } else if (message) { %>
       <div id="kiosk-feedback" class="notice notice-success kiosk-feedback" role="status"><%= message %></div>
     <% } %>
     <% if (error) { %>
-      <div id="kiosk-feedback" class="notice notice-error kiosk-feedback" role="alert"><%= error %></div>
+      <div id="kiosk-feedback" class="notice notice-error kiosk-feedback kiosk-feedback-error" data-feedback-kind="error" role="alert">
+        <div class="kiosk-feedback-head">
+          <span class="kiosk-feedback-badge">✕ 登記失敗</span>
+        </div>
+        <p class="kiosk-feedback-title"><%= error %></p>
+      </div>
     <% } %>
 
     <div class="kiosk-stage">
