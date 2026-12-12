@@ -32,10 +32,12 @@
   <p class="crowd-legend">綠色：低於 60% · 黃色：60% 至未滿 90% · 紅色：90% 以上</p>
   <div class="venue-grid">
     <% for (const venue of venues) { %>
-      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
+      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" data-venue-status="<%= venue.display_status %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
         <% if (venue.venue_id === 2) { %><a href="#chongyue-hours">查看崇越館開放時段</a><% } %>
         <p class="venue-admission"><%= venue.admission %></p>
+        <p class="venue-closure-reason" <%= venue.closure_reason ? '' : 'hidden' %>><%= venue.closure_reason ? '停開原因：' + venue.closure_reason : '' %></p>
+        <p class="venue-reopen" data-reopen-at="<%= venue.reopen_at || '' %>" <%= venue.reopen_label ? '' : 'hidden' %>><%= venue.reopen_label || '' %></p>
         <p class="venue-maintenance-note" data-restore-at="<%= venue.temporary_capacity_until || '' %>" <%= venue.temporary_capacity_label ? '' : 'hidden' %>><%= venue.temporary_capacity_label || '' %></p>
         <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
         <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>

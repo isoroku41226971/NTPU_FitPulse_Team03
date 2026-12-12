@@ -71,6 +71,7 @@
     const card = document.querySelector('.venue-card[data-venue-id="' + venue.venue_id + '"]');
     if (!card) return;
     card.className = card.className.replace(/\bcrowd-\w+/, 'crowd-' + venue.crowd);
+    card.dataset.venueStatus = venue.display_status;
 
     const summary = venue.name + '：' + venue.current_count + ' / ' + venue.capacity + ' 人';
     const count = card.querySelector('.venue-count');
@@ -85,6 +86,13 @@
 
     card.querySelector('.crowd-label').textContent = venue.label;
     card.querySelector('.venue-admission').textContent = venue.admission;
+    const closureReason = card.querySelector('.venue-closure-reason');
+    closureReason.hidden = !venue.closure_reason;
+    closureReason.textContent = venue.closure_reason ? '停開原因：' + venue.closure_reason : '';
+    const reopen = card.querySelector('.venue-reopen');
+    reopen.dataset.reopenAt = venue.reopen_at || '';
+    reopen.hidden = !venue.reopen_label;
+    reopen.textContent = venue.reopen_label || '';
     const maintenance = card.querySelector('.venue-maintenance-note');
     if (maintenance) {
       maintenance.dataset.restoreAt = venue.temporary_capacity_until || '';

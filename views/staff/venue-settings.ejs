@@ -5,14 +5,14 @@
        const currentMode = venue.availability !== '開放中'
          ? 'closed'
          : (venue.temporary_capacity !== null ? 'reduced' : 'open');
-       const defaultClosedReason = venue.availability !== '開放中' ? venue.availability : '維護中';
+       const defaultClosedReason = venue.availability !== '開放中' ? venue.availability : '課程使用中';
   %>
     <form class="report-form venue-status-card" method="post" action="/staff/venues/<%= venue.venue_id %>/status" data-venue-status-form>
       <div class="venue-status-head">
         <h3><%= venue.name %></h3>
-        <span class="venue-status-badge" data-mode="<%= currentMode %>">
+        <span class="venue-status-badge" data-mode="<%= venue.display_status %>">
           <% if (currentMode === 'closed') { %>
-            停止開放 · <%= venue.availability %>
+            <%= venue.display_status === 'maintenance' ? '維護中 · 停止入場' : '暫停開放' %>
           <% } else if (currentMode === 'reduced') { %>
             維修縮減 · <%= venue.temporary_capacity %> / <%= venue.standard_capacity %> 人
           <% } else { %>
@@ -38,18 +38,22 @@
       </fieldset>
 
       <div class="venue-mode-panel" data-mode-panel="closed" <%= currentMode === 'closed' ? '' : 'hidden' %>>
-        <label for="closed-availability-<%= venue.venue_id %>">停止開放原因</label>
+        <label for="closed-availability-<%= venue.venue_id %>">停開類型</label>
         <select id="closed-availability-<%= venue.venue_id %>" name="closed_availability">
           <% for (const option of closedAvailabilityOptions) { %>
-            <option value="<%= option %>" <%= option === defaultClosedReason ? 'selected' : '' %>><%= option %></option>
+            <option value="<%= option %>" <%= option === defaultClosedReason ? 'selected' : '' %>><%= option === '維護中' ? '維護停開' : '一般暫停開放（如課程或活動）' %></option>
           <% } %>
         </select>
-        <p class="muted">切換為停止開放會暫停入場，並清除既有維修縮減設定。</p>
+        <label for="closure-reason-<%= venue.venue_id %>">停開原因（必填）</label>
+        <input id="closure-reason-<%= venue.venue_id %>" name="closure_reason" type="text" maxlength="120" placeholder="例如校隊集訓" value="<%= venue.closure_reason || '' %>" data-required-in-mode <%= currentMode === 'closed' ? 'required' : '' %>>
+        <label for="closure-until-<%= venue.venue_id %>">預計恢復時間（必填，台灣時間）</label>
+        <input id="closure-until-<%= venue.venue_id %>" name="closure_until" type="datetime-local" value="<%= venue.closure_until ? taipeiMinute(venue.closure_until) : '' %>" data-required-in-mode <%= currentMode === 'closed' ? 'required' : '' %>>
+        <p class="muted">儲存後立即暫停入場並發布跑馬燈。時間一到會自動恢復開放，並移除這則提示。</p>
       </div>
 
       <div class="venue-mode-panel" data-mode-panel="reduced" <%= currentMode === 'reduced' ? '' : 'hidden' %>>
         <label for="limit-<%= venue.venue_id %>">臨時上限人數（原容量 <%= venue.standard_capacity %> 人）</label>
-        <input id="limit-<%= venue.venue_id %>" name="temporary_capacity" type="number" min="1" max="<%= venue.standard_capacity %>" value="<%= venue.temporary_capacity ?? '' %>" <%= currentMode === 'reduced' ? 'required' : '' %>>
+        <input id="limit-<%= venue.venue_id %>" name="temporary_capacity" type="number" min="1" max="<%= venue.standard_capacity %>" value="<%= venue.temporary_capacity ?? '' %>" data-required-in-mode <%= currentMode === 'reduced' ? 'required' : '' %>>
         <label for="limit-reason-<%= venue.venue_id %>">維修／降容原因（選填，最多 120 字）</label>
         <input id="limit-reason-<%= venue.venue_id %>" name="temporary_capacity_reason" type="text" maxlength="120" placeholder="例如：兩面羽球場維修" value="<%= venue.temporary_capacity_reason || '' %>">
         <label for="limit-until-<%= venue.venue_id %>">自動恢復時間（選填，台灣時間）</label>

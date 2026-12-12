@@ -493,6 +493,29 @@ a:hover { color: var(--brand); }
 }
 .venue-status-badge[data-mode="reduced"] { background: #fef3c7; color: #92400e; }
 .venue-status-badge[data-mode="closed"] { background: #fee2e2; color: #991b1b; }
+.venue-status-badge[data-mode="maintenance"] { background: #ffedd5; color: #9a3412; }
+.venue-card[data-venue-status="closed"] {
+  --crowd-color: #991b1b;
+  background: #fff5f5;
+}
+.venue-card[data-venue-status="maintenance"] {
+  --crowd-color: #9a3412;
+  background: #fff7ed;
+}
+.venue-card[data-venue-status="closed"] .venue-admission,
+.venue-card[data-venue-status="maintenance"] .venue-admission,
+.venue-card[data-venue-status="reduced"] .venue-admission {
+  display: inline-block;
+  width: fit-content;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 700;
+}
+.venue-card[data-venue-status="maintenance"] .venue-admission { background: #ffedd5; color: #9a3412; }
+.venue-card[data-venue-status="reduced"] .venue-admission { background: #fef3c7; color: #92400e; }
+.venue-closure-reason { overflow-wrap: anywhere; }
 .venue-mode-group {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -520,6 +543,8 @@ a:hover { color: var(--brand); }
   color: var(--brand-deep);
   font-weight: 700;
 }
+.venue-mode-option input[type="radio"] { width: auto; min-width: auto; margin: 0; flex: none; }
+.venue-mode-option span { word-break: keep-all; }
 .venue-mode-panel {
   display: flex;
   flex-direction: column;

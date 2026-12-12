@@ -79,6 +79,12 @@ db.transaction(() => {
   if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity_reason')) {
     db.exec('ALTER TABLE venues ADD COLUMN temporary_capacity_reason TEXT');
   }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'closure_reason')) {
+    db.exec('ALTER TABLE venues ADD COLUMN closure_reason TEXT');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'closure_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN closure_until INTEGER');
+  }
 }).immediate();
 
 db.exec(`

@@ -2,16 +2,16 @@
 (function () {
   const forms = document.querySelectorAll('[data-venue-status-form]');
   for (const form of forms) {
-    const closedPanel = form.querySelector('[data-mode-panel="closed"]');
-    const reducedPanel = form.querySelector('[data-mode-panel="reduced"]');
-    const limitInput = form.querySelector('input[name="temporary_capacity"]');
+    const panels = form.querySelectorAll('[data-mode-panel]');
 
     function syncPanels() {
       const checked = form.querySelector('input[name="mode"]:checked');
       const mode = checked ? checked.value : 'open';
-      if (closedPanel) closedPanel.hidden = mode !== 'closed';
-      if (reducedPanel) reducedPanel.hidden = mode !== 'reduced';
-      if (limitInput) limitInput.required = mode === 'reduced';
+      for (const panel of panels) {
+        const active = panel.dataset.modePanel === mode;
+        panel.hidden = !active;
+        for (const input of panel.querySelectorAll('[data-required-in-mode]')) input.required = active;
+      }
     }
 
     form.addEventListener('change', event => {

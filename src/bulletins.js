@@ -1,13 +1,24 @@
 const express = require('express');
 const { db } = require('./db');
 const { parseTaipeiMinute, taipeiMinute, displayTaipeiMinute } = require('./taipei-time');
-const { expireTemporaryCapacities } = require('./venues');
+const { expireTemporaryCapacities, expireVenueClosures } = require('./venues');
 
 const staffBulletins = express.Router();
 const previewWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 function publicBulletins(now = Date.now()) {
+  expireVenueClosures(now);
   expireTemporaryCapacities(now);
+  const activeClosures = db.prepare(`
+    SELECT venue_id, name, availability, closure_reason, closure_until
+    FROM venues WHERE availability <> '開放中' AND closure_until > ?
+    ORDER BY availability_changed_at DESC, venue_id
+  `).all(now).map(item => ({
+    id: -3000 - item.venue_id,
+    kind: 'closure',
+    text: `${item.name}${item.availability === '維護中' ? '維護中，暫停入場' : '暫停開放'}：${item.closure_reason}（預計 ${displayTaipeiMinute(item.closure_until)} 恢復開放）`,
+    endsAt: item.closure_until,
+  }));
   const capacityNotices = db.prepare(`
     SELECT venue_id, name, capacity, temporary_capacity, temporary_capacity_until, temporary_capacity_reason
     FROM venues
@@ -37,7 +48,7 @@ function publicBulletins(now = Date.now()) {
     endsAt: item.ends_at,
   }));
 
-  return [...capacityNotices, ...scheduled];
+  return [...activeClosures, ...capacityNotices, ...scheduled];
 }
 
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {

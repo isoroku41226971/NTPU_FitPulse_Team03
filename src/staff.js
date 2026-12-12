@@ -85,9 +85,14 @@ router.post('/venues/:id/status', (req, res) => {
   } else if (mode === 'closed') {
     const closedReason = req.body?.closed_availability;
     if (!closedAvailabilityOptions.includes(closedReason)) {
-      return renderDesk(res, { status: 400, error: '請選擇有效的停止開放原因。' });
+      return renderDesk(res, { status: 400, error: '請選擇有效的停開類型。' });
     }
-    setVenueStatus(id, { mode: 'closed', closedReason });
+    const reason = typeof req.body?.closure_reason === 'string' ? req.body.closure_reason.trim() : '';
+    const until = parseTaipeiMinute(req.body?.closure_until);
+    if (!reason || reason.length > 120 || until === null || until <= Date.now()) {
+      return renderDesk(res, { status: 400, error: '請填寫 1–120 字停開原因及未來的預計恢復時間（台灣時間）。' });
+    }
+    setVenueStatus(id, { mode: 'closed', closedReason, reason, until });
   } else {
     const limit = parseId(req.body?.temporary_capacity);
     const reasonRaw = typeof req.body?.temporary_capacity_reason === 'string'
@@ -186,7 +191,10 @@ router.post('/check-in', (req, res) => {
   }
   const result = checkIn(username, venueId);
   if (result.error === 'closed') {
-    return renderDesk(res, { status: 409, error: result.venue.name + '目前' + result.venue.availability + '，暫停入場', values });
+    const { name, availability, closure_reason: reason } = result.venue;
+    const state = availability === '課程使用中' && reason ? '暫停開放' : availability;
+    const details = reason ? `（${reason}）` : '';
+    return renderDesk(res, { status: 409, error: `${name}目前${state}，暫停入場${details}`, values });
   }
   if (result.error === 'unknown-student') {
     return renderDesk(res, { status: 400, error: '查無此學生帳號', values });

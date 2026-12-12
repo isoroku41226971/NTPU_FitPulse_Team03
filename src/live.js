@@ -12,11 +12,20 @@ const RETRY_MS = 2000; // the browser reconnects 2 s after a dropped connection
 
 const clients = new Set();
 let heartbeat = null;
+let closureTimer = null;
 
 // One SSE message: the whole venue list, including crowd colour and label, so the
 // browser never has to repeat the colour thresholds from src/venues.js.
 function venuesMessage() {
-  return `data: ${JSON.stringify({ venues: listVenues(), bulletins: publicBulletins() })}\n\n`;
+  const now = Date.now();
+  const venues = listVenues(now);
+  const nextClosureEnd = Math.min(...venues.map(venue => venue.closure_until ?? Infinity));
+  clearTimeout(closureTimer);
+  closureTimer = nextClosureEnd - now < HEARTBEAT_MS
+    ? setTimeout(notifyVenuesChanged, nextClosureEnd - now)
+    : null;
+  closureTimer?.unref();
+  return `data: ${JSON.stringify({ venues, bulletins: publicBulletins(now) })}\n\n`;
 }
 
 function startHeartbeat() {
@@ -30,6 +39,8 @@ function stopHeartbeatIfIdle() {
   if (clients.size === 0 && heartbeat) {
     clearInterval(heartbeat);
     heartbeat = null;
+    clearTimeout(closureTimer);
+    closureTimer = null;
   }
 }
 

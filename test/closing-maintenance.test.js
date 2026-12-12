@@ -43,10 +43,13 @@ after(async () => {
 
 beforeEach(() => {
   db.prepare('DELETE FROM visits').run();
+  db.prepare('DELETE FROM venue_announcements').run();
   db.prepare(`
     UPDATE venues
     SET current_count = 0,
         availability = '開放中',
+        closure_reason = NULL,
+        closure_until = NULL,
         temporary_capacity = NULL,
         temporary_capacity_until = NULL,
         temporary_capacity_reason = NULL
@@ -198,12 +201,16 @@ test('FP-84: unified /staff/venues/:id/status handles open, closed, and reduced 
   const resClosed = await request(path, staff, {
     mode: 'closed',
     closed_availability: '課程使用中',
+    closure_reason: '校隊集訓',
+    closure_until: untilInput,
   });
   assert.equal(resClosed.status, 303);
 
   venue = listVenues().find(v => v.venue_id === 2);
   assert.equal(venue.availability, '課程使用中');
   assert.equal(venue.temporary_capacity, null);
+  assert.equal(venue.closure_reason, '校隊集訓');
+  assert.equal(venue.closure_until, Date.parse(untilInput + ':00+08:00'));
   assert.equal(venue.temporary_capacity_reason, null);
   assert.equal(venue.temporary_capacity_until, null);
   assert.equal(venue.capacity, 24);
@@ -215,6 +222,8 @@ test('FP-84: unified /staff/venues/:id/status handles open, closed, and reduced 
   assert.equal(venue.availability, '開放中');
   assert.equal(venue.capacity, 24);
   assert.equal(venue.temporary_capacity, null);
+  assert.equal(venue.closure_reason, null);
+  assert.equal(venue.closure_until, null);
 
   // Verify /staff renders unified #venue-status cards with 3 modes and no legacy #availability section
   const staffHtml = await (await request('/staff', staff)).text();
@@ -224,4 +233,56 @@ test('FP-84: unified /staff/venues/:id/status handles open, closed, and reduced 
   assert.match(staffHtml, /停止開放/);
   assert.match(staffHtml, /維修縮減/);
   assert.match(staffHtml, /\/js\/staff-venue-status\.js/);
+});
+
+test('FP-96: timed closures distinguish maintenance, update one marquee item, and preserve manual notices', async () => {
+  const path = '/staff/venues/1/status';
+  const until = taipeiMinute(Date.now() + 3600000);
+  const closed = { mode: 'closed', closed_availability: '課程使用中', closure_reason: '校隊集訓', closure_until: until };
+  assert.equal((await request(path, staff, { ...closed, closure_reason: ' ' })).status, 400);
+  assert.equal((await request(path, staff, { ...closed, closure_until: '' })).status, 400);
+  assert.equal((await request(path, staff, { ...closed, closure_until: '2099-02-30T12:00' })).status, 400);
+  assert.equal((await request(path, staff, { ...closed, closure_until: '2020-01-01T12:00' })).status, 400);
+  assert.equal(listVenues()[0].display_status, 'open');
+  const visit = checkIn('student01', 1).visit;
+  assert.equal((await request(path, staff, closed)).status, 303);
+  assert.equal((await request('/staff/venues/2/status', staff, {
+    ...closed, closed_availability: '維護中', closure_reason: '照明檢修',
+  })).status, 303);
+  assert.equal((await request('/staff/venues/3/status', staff, {
+    mode: 'reduced', temporary_capacity: 8,
+  })).status, 303);
+
+  let [gym, badminton, tableTennis] = listVenues();
+  assert.equal(gym.display_status, 'closed');
+  assert.equal(gym.label, '暫停入場');
+  assert.equal(badminton.display_status, 'maintenance');
+  assert.equal(badminton.label, '暫停入場');
+  assert.equal(tableTennis.display_status, 'reduced');
+  assert.equal(tableTennis.canEnter, true);
+  const html = await (await request('/')).text();
+  assert.match(html, /data-venue-status="closed"[\s\S]*停開原因：校隊集訓/);
+  assert.match(html, /data-venue-status="maintenance"[\s\S]*停開原因：照明檢修/);
+  assert.equal(checkIn('student02', 1).error, 'closed');
+  assert.equal((await request('/staff/check-out', staff, { visit_id: visit.visit_id })).status, 303);
+
+  const notice = publicBulletins().find(item => item.text.includes('校隊集訓'));
+  assert.equal(notice.kind, 'closure');
+  assert.equal(notice.endsAt, gym.closure_until);
+  assert.equal((await request('/staff/venues/1/announcement', staff, {
+    message: '自備毛巾', expires_at: taipeiMinute(Date.now() + 7200000),
+  })).status, 303);
+  assert.equal((await request(path, staff, { ...closed, closure_reason: '賽前集訓' })).status, 303);
+  const updated = publicBulletins().filter(item => item.id === notice.id);
+  assert.equal(updated.length, 1);
+  assert.match(updated[0].text, /賽前集訓/);
+
+  assert.equal((await request('/staff/venues/2/status', staff, { mode: 'open' })).status, 303);
+  assert.ok(!publicBulletins().some(item => item.text.includes('照明檢修')));
+  assert.ok(checkIn('student02', 1, gym.closure_until).visit);
+  [gym] = listVenues();
+  assert.equal(gym.display_status, 'open');
+  assert.equal(gym.closure_until, null);
+  assert.ok(!publicBulletins().some(item => item.id === notice.id));
+  assert.equal(gym.announcement, '自備毛巾');
 });
