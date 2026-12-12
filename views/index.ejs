@@ -14,6 +14,16 @@
   </div>
 </section>
 
+<% const upcomingClosures = bulletins.filter(item => item.upcoming); %>
+<section id="upcoming-closure-notices" class="notice" aria-labelledby="upcoming-closure-title" <%= upcomingClosures.length ? '' : 'hidden' %>>
+  <h2 id="upcoming-closure-title">近期停開通知</h2>
+  <ul aria-live="polite">
+    <% for (const item of upcomingClosures) { %>
+      <li><%= item.text %></li>
+    <% } %>
+  </ul>
+</section>
+
 <section class="venue-dashboard" aria-labelledby="dashboard-title">
   <p class="demo-label">Demo data · 虛構示範資料</p>
   <h1 id="dashboard-title">各場地人數看板</h1>

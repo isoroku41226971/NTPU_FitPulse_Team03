@@ -4,7 +4,7 @@
 // notifyVenuesChanged() pushes the new list to all open connections.
 // Check-in and check-out call notifyVenuesChanged() after their transaction commits.
 const express = require('express');
-const { listVenues } = require('./venues');
+const { listVenues, nextVenueClosureScheduleEvent } = require('./venues');
 const { publicBulletins } = require('./bulletins');
 
 const HEARTBEAT_MS = 25000; // keeps idle connections from being closed by proxies
@@ -19,10 +19,10 @@ let closureTimer = null;
 function venuesMessage() {
   const now = Date.now();
   const venues = listVenues(now);
-  const nextClosureEnd = Math.min(...venues.map(venue => venue.closure_until ?? Infinity));
+  const nextClosureEvent = Math.min(nextVenueClosureScheduleEvent(now), ...venues.map(venue => venue.closure_until ?? Infinity));
   clearTimeout(closureTimer);
-  closureTimer = nextClosureEnd - now < HEARTBEAT_MS
-    ? setTimeout(notifyVenuesChanged, nextClosureEnd - now)
+  closureTimer = nextClosureEvent - now < HEARTBEAT_MS
+    ? setTimeout(notifyVenuesChanged, nextClosureEvent - now)
     : null;
   closureTimer?.unref();
   return `data: ${JSON.stringify({ venues, bulletins: publicBulletins(now) })}\n\n`;

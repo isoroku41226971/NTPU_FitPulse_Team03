@@ -4,6 +4,7 @@
 const express = require('express');
 const { listVenues, availabilityOptions, closedAvailabilityOptions, setAvailability, setTemporaryCapacity, setVenueStatus, closeAllOpenVenues } = require('./venues');
 const { db } = require('./db');
+const { listVenueClosureSchedules, scheduleVenueClosure, syncVenueClosures } = require('./venues');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
@@ -31,6 +32,8 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
   res.status(status).render('staff/index', {
     title: '櫃台專區',
     venues,
+    closureSchedules: new Map(listVenueClosureSchedules().map(item => [item.venue_id, item])),
+    venueStatusNow: Date.now(),
     availabilityOptions,
     closedAvailabilityOptions,
     students: listStudents(),
@@ -72,6 +75,8 @@ router.post('/closing/start', (req, res) => {
 });
 
 router.post('/venues/:id/status', (req, res) => {
+  const now = Date.now();
+  syncVenueClosures(now);
   const id = parseId(req.params.id);
   if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
     return renderDesk(res, { status: 404, error: '找不到這個場地' });
@@ -88,9 +93,18 @@ router.post('/venues/:id/status', (req, res) => {
       return renderDesk(res, { status: 400, error: '請選擇有效的停開類型。' });
     }
     const reason = typeof req.body?.closure_reason === 'string' ? req.body.closure_reason.trim() : '';
+    const startInput = req.body?.closure_starts;
+    const startsAt = startInput === undefined ? now : parseTaipeiMinute(startInput);
     const until = parseTaipeiMinute(req.body?.closure_until);
-    if (!reason || reason.length > 120 || until === null || until <= Date.now()) {
-      return renderDesk(res, { status: 400, error: '請填寫 1–120 字停開原因及未來的預計恢復時間（台灣時間）。' });
+    if (!reason || reason.length > 120 || startsAt === null || until === null || until <= Math.max(now, startsAt)) {
+      return renderDesk(res, { status: 400, error: '請填寫 1–120 字停開原因及有效起訖時間，恢復時間須晚於開始時間與現在。' });
+    }
+    if (startsAt > now) {
+      if (!scheduleVenueClosure(id, { availability: closedReason, reason, startsAt, endsAt: until })) {
+        return renderDesk(res, { status: 409, error: '場地目前已停開。請先恢復開放，再設定新的停開排程。' });
+      }
+      notifyVenuesChanged();
+      return res.redirect(303, '/staff#venue-status');
     }
     setVenueStatus(id, { mode: 'closed', closedReason, reason, until });
   } else {

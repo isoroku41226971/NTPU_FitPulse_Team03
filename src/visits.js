@@ -3,7 +3,7 @@
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
-const { expireTemporaryCapacities, expireVenueClosures } = require('./venues');
+const { expireTemporaryCapacities, syncVenueClosures } = require('./venues');
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -44,7 +44,7 @@ function getVisit(visitId) {
 // Runs as one write transaction. Throwing inside it rolls everything back, so a
 // rejected check-in never leaves a visit row or a changed count behind.
 const checkInTransaction = db.transaction((username, venueId, now = Date.now()) => {
-  expireVenueClosures(now);
+  syncVenueClosures(now);
   expireTemporaryCapacities(now);
   const user = db
     .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')

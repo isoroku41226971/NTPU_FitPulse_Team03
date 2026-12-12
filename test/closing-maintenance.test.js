@@ -43,6 +43,7 @@ after(async () => {
 
 beforeEach(() => {
   db.prepare('DELETE FROM visits').run();
+  db.prepare('DELETE FROM venue_closure_schedules').run();
   db.prepare('DELETE FROM venue_announcements').run();
   db.prepare(`
     UPDATE venues
@@ -285,4 +286,91 @@ test('FP-96: timed closures distinguish maintenance, update one marquee item, an
   assert.equal(gym.closure_until, null);
   assert.ok(!publicBulletins().some(item => item.id === notice.id));
   assert.equal(gym.announcement, '自備毛巾');
+});
+
+test('the bulletin list includes generated venue notices with no edit or withdrawal actions', async () => {
+  const path = '/staff/bulletins';
+  const start = taipeiMinute(Date.now() - 60000);
+  const end = taipeiMinute(Date.now() + 3600000);
+  assert.equal((await request('/staff/venues/1/status', staff, {
+    mode: 'closed', closed_availability: '維護中', closure_reason: '地板保養', closure_until: end,
+  })).status, 303);
+  assert.equal((await request('/staff/venues/2/status', staff, {
+    mode: 'reduced', temporary_capacity: 12, temporary_capacity_reason: '兩面球場檢修',
+  })).status, 303);
+  assert.equal((await request(path, staff, {
+    kind: 'campus', message: '運動會通知', starts_at: start, ends_at: end,
+  })).status, 303);
+
+  const html = await (await request(path, staff)).text();
+  const generated = [...html.matchAll(/<article class="notice" data-status-notice>([\s\S]*?)<\/article>/g)].map(match => match[1]);
+  assert.equal(generated.length, 2);
+  assert.match(generated[0], /地板保養[\s\S]*href="\/staff#venue-status-1"/);
+  assert.match(generated[1], /兩面球場檢修[\s\S]*href="\/staff#venue-status-2"/);
+  assert.doesNotMatch(generated.join(''), /withdraw|\?edit=|撤下訊息/);
+  assert.match(html, /運動會通知[\s\S]*編輯訊息[\s\S]*撤下訊息/);
+  assert.equal((await request(path + '?edit=-3001', staff)).status, 404);
+  assert.equal((await request(path + '/-3001/withdraw', staff, {})).status, 404);
+  assert.equal((await request(path, staff, { id: '-2002' })).status, 404);
+  assert.match(await (await request(path, staff)).text(), /地板保養/);
+
+  assert.equal((await request('/staff/venues/1/status', staff, { mode: 'open' })).status, 303);
+  assert.equal((await request('/staff/venues/2/status', staff, { mode: 'open' })).status, 303);
+  const reopened = await (await request(path, staff)).text();
+  assert.doesNotMatch(reopened, /data-status-notice|地板保養|兩面球場檢修/);
+  assert.match(reopened, /運動會通知/);
+});
+
+test('scheduled maintenance previews exactly seven days in advance, starts on time, and reopens at its end', async () => {
+  const path = '/staff/venues/2/status';
+  const day = 24 * 60 * 60 * 1000;
+  const startInput = taipeiMinute(Date.now() + 8 * day);
+  const endInput = taipeiMinute(Date.now() + 8 * day + 3600000);
+  const startsAt = Date.parse(startInput + ':00+08:00');
+  const endsAt = Date.parse(endInput + ':00+08:00');
+  const fields = {
+    mode: 'closed', closed_availability: '維護中', closure_reason: '更換天花板照明',
+    closure_starts: startInput, closure_until: endInput,
+  };
+  const initially = await (await request('/staff', staff)).text();
+  assert.match(initially, /name="closure_starts"[^>]*value="\d{4}-\d{2}-\d{2}T\d{2}:\d{2}"/);
+  assert.equal((await request(path, staff, { ...fields, closure_until: startInput })).status, 400);
+  assert.equal((await request(path, staff, { ...fields, closure_starts: 'invalid' })).status, 400);
+  assert.equal((await request(path, student, fields)).status, 403);
+  assert.equal((await request(path, staff, fields)).status, 303);
+  const management = await (await request('/staff/bulletins', staff)).text();
+  assert.match(management, /更換天花板照明[\s\S]*發布至首頁/);
+  assert.doesNotMatch(await (await request('/')).text(), /更換天花板照明/);
+
+  const findNotice = now => publicBulletins(now).find(item => item.text.includes('更換天花板照明'));
+  assert.equal(findNotice(startsAt - 7 * day - 1), undefined);
+  assert.equal(findNotice(startsAt - 7 * day).upcoming, true);
+  assert.equal(findNotice(startsAt - 1).endsAt, startsAt);
+  assert.equal(listVenues(startsAt - 1)[1].availability, '開放中');
+  assert.equal(checkIn('student01', 2, startsAt).error, 'closed');
+  assert.equal(listVenues(startsAt)[1].availability, '維護中');
+  assert.match(findNotice(startsAt).text, /維護中，暫停入場/);
+  assert.equal(findNotice(startsAt).endsAt, endsAt);
+  assert.ok(checkIn('student01', 2, endsAt).visit);
+  assert.equal(findNotice(endsAt), undefined);
+});
+
+test('rescheduling replaces the old notice and saving normal hours cancels the pending closure', async () => {
+  const path = '/staff/venues/3/status';
+  const fields = {
+    mode: 'closed', closed_availability: '課程使用中', closure_reason: '原定集訓',
+    closure_starts: taipeiMinute(Date.now() + 3600000),
+    closure_until: taipeiMinute(Date.now() + 7200000),
+  };
+  assert.equal((await request(path, staff, fields)).status, 303);
+  let home = await (await request('/')).text();
+  assert.match(home, /id="upcoming-closure-notices"[^>]*>[\s\S]*原定集訓/);
+  assert.equal((await request(path, staff, { ...fields, closure_reason: '調整後集訓' })).status, 303);
+  home = await (await request('/')).text();
+  assert.doesNotMatch(home, /原定集訓/);
+  assert.match(home, /調整後集訓/);
+  assert.equal((await request(path, staff, { mode: 'open' })).status, 303);
+  home = await (await request('/')).text();
+  assert.doesNotMatch(home, /調整後集訓/);
+  assert.match(home, /id="upcoming-closure-notices"[^>]+hidden/);
 });

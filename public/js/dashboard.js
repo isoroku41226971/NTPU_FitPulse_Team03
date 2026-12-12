@@ -2,6 +2,19 @@
 // place. The server sends the whole venue list with the crowd colour and label
 // already worked out, so the colour thresholds live only in src/venues.js.
 (function () {
+  const upcomingClosures = document.getElementById('upcoming-closure-notices');
+  document.addEventListener('dashboard-bulletins', event => {
+    if (!upcomingClosures || !Array.isArray(event.detail)) return;
+    const list = upcomingClosures.querySelector('ul');
+    const messages = event.detail.filter(item => item.upcoming).map(item => item.text);
+    upcomingClosures.hidden = messages.length === 0;
+    if (messages.length === list.children.length && messages.every((text, index) => list.children[index].textContent === text)) return;
+    list.replaceChildren(...messages.map(text => {
+      const item = document.createElement('li');
+      item.textContent = text;
+      return item;
+    }));
+  });
   const status = document.getElementById('live-status');
   const lastSync = document.getElementById('last-sync');
   const syncTime = lastSync.querySelector('time');

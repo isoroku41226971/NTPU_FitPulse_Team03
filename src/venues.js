@@ -15,15 +15,59 @@ function seedVenues() {
 
 const availabilityOptions = ['開放中', '課程使用中', '維護中'];
 const closedAvailabilityOptions = ['課程使用中', '維護中'];
+const CLOSURE_NOTICE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-function expireVenueClosures(now = Date.now()) {
+function applyScheduledClosures(now) {
+  const changes = db.prepare(`
+    UPDATE venues AS v
+    SET availability = s.availability, availability_changed_at = s.starts_at,
+        closure_reason = s.reason, closure_until = s.ends_at,
+        temporary_capacity = NULL, temporary_capacity_until = NULL, temporary_capacity_reason = NULL
+    FROM venue_closure_schedules s
+    WHERE v.venue_id = s.venue_id AND v.availability = '開放中'
+      AND s.starts_at <= ? AND s.ends_at > ?
+  `).run(now, now).changes;
+  db.prepare('DELETE FROM venue_closure_schedules WHERE starts_at <= ?').run(now);
+  return changes;
+}
+
+function scheduleVenueClosure(id, { availability, reason, startsAt, endsAt }) {
   return db.prepare(`
+    INSERT INTO venue_closure_schedules (venue_id, availability, reason, starts_at, ends_at)
+    SELECT venue_id, ?, ?, ?, ? FROM venues WHERE venue_id = ? AND availability = '開放中'
+    ON CONFLICT(venue_id) DO UPDATE SET availability = excluded.availability,
+      reason = excluded.reason, starts_at = excluded.starts_at, ends_at = excluded.ends_at
+  `).run(availability, reason, startsAt, endsAt, id).changes > 0;
+}
+
+function listVenueClosureSchedules() {
+  return db.prepare(`
+    SELECT s.*, v.name FROM venue_closure_schedules s JOIN venues v USING (venue_id)
+    WHERE v.availability = '開放中' ORDER BY s.starts_at, s.venue_id
+  `).all();
+}
+
+function nextVenueClosureScheduleEvent(now) {
+  return db.prepare(`
+    SELECT MIN(CASE WHEN starts_at > ? THEN starts_at - ? ELSE starts_at END) AS next_at
+    FROM venue_closure_schedules WHERE starts_at > ?
+  `).get(now + CLOSURE_NOTICE_WINDOW_MS, CLOSURE_NOTICE_WINDOW_MS, now).next_at ?? Infinity;
+}
+
+function cancelVenueClosureSchedule(id) {
+  db.prepare('DELETE FROM venue_closure_schedules WHERE venue_id = ?').run(id);
+}
+
+const syncVenueClosuresTransaction = db.transaction(now => {
+  const changes = db.prepare(`
     UPDATE venues
     SET availability = '開放中', availability_changed_at = closure_until,
         closure_reason = NULL, closure_until = NULL
     WHERE closure_until <= ? AND availability <> '開放中'
-  `).run(now).changes > 0;
-}
+  `).run(now).changes + applyScheduledClosures(now);
+  return changes > 0;
+});
+const syncVenueClosures = (now = Date.now()) => syncVenueClosuresTransaction.immediate(now);
 
 function expireTemporaryCapacities(now = Date.now()) {
   return db.prepare(`
@@ -67,7 +111,7 @@ function setTemporaryCapacity(id, limit, options = {}) {
   `).run(limit, until, reason, id, limit, limit).changes;
 }
 
-function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
+function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
   const now = Date.now();
   if (mode === 'open') {
     return db.prepare(`
@@ -112,8 +156,15 @@ function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = nul
   return 0;
 }
 
+const setVenueStatusTransaction = db.transaction((id, options) => {
+  const changes = writeVenueStatus(id, options);
+  if (changes) cancelVenueClosureSchedule(id);
+  return changes;
+});
+const setVenueStatus = (id, options) => setVenueStatusTransaction.immediate(id, options);
+
 function listVenues(now = Date.now()) {
-  expireVenueClosures(now);
+  syncVenueClosures(now);
   expireTemporaryCapacities(now);
   return db.prepare(`
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
@@ -165,7 +216,11 @@ module.exports = {
   setAvailability,
   setTemporaryCapacity,
   setVenueStatus,
-  expireVenueClosures,
+  syncVenueClosures,
+  scheduleVenueClosure,
+  listVenueClosureSchedules,
+  nextVenueClosureScheduleEvent,
+  CLOSURE_NOTICE_WINDOW_MS,
   expireTemporaryCapacities,
   closeAllOpenVenues,
 };
