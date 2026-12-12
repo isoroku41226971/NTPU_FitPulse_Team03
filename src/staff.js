@@ -6,16 +6,25 @@ const { listVenues, availabilityOptions, closedAvailabilityOptions, setAvailabil
 const { db } = require('./db');
 const { listVenueClosureSchedules, scheduleVenueClosure, syncVenueClosures } = require('./venues');
 const { notifyVenuesChanged } = require('./live');
+const { refreshHolds } = require('./holds');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
-const { parseTaipeiMinute, taipeiMinute } = require('./taipei-time');
+const { parseTaipeiMinute, taipeiMinute, displayTaipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
 const { staffBulletins } = require('./bulletins');
+const { router: peakHours } = require('./peak-hours');
+const { router: venueLogsRouter, recordVenueSettingLog, listVenueSettingLogs } = require('./venue-logs');
 
 const router = express.Router();
+router.use((req, res, next) => {
+  res.locals.staffSection = req.path.split('/')[1] || 'home';
+  next();
+});
 router.use('/reports', staffReports);
 router.use('/daily-usage', dailyUsage);
 router.use('/bulletins', staffBulletins);
+router.use('/peak-hours', peakHours);
+router.use('/venue-logs', venueLogsRouter);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.
 function parseId(value) {
@@ -25,6 +34,8 @@ function parseId(value) {
 
 // `values` keeps the staff member's choices when the page is shown again with an error.
 function renderDesk(res, { status = 200, message = null, error = null, values = {}, clearanceMode = false } = {}) {
+  // Held places (FP-53): viewing the desk passes on holds past their 10 minutes.
+  if (refreshHolds()) notifyVenuesChanged();
   const venues = listVenues();
   const openVisits = listOpenVisits();
   const closedVenueIds = new Set(venues.filter(venue => venue.availability !== '開放中').map(venue => venue.venue_id));
@@ -42,6 +53,7 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
     hasClosedVenues: closedVenueIds.size > 0,
     clearanceMode,
     taipeiMinute,
+    recentVenueLogs: listVenueSettingLogs({ limit: 5 }),
     reportCount: pendingReportCount(),
     message,
     error,
@@ -68,8 +80,30 @@ router.get('/', (req, res) => {
   });
 });
 
+// Change log (S25): the 3-mode status control (FP-84) changes the opening status and the
+// temporary capacity, so it records each of them the same way as the single-setting forms.
+const venueSettings = id => db.prepare('SELECT capacity, temporary_capacity, availability FROM venues WHERE venue_id = ?').get(id);
+function logVenueStatusChange(id, before, userId, detail = '') {
+  const after = venueSettings(id);
+  if (!before || !after) return;
+  if (before.availability !== after.availability) {
+    recordVenueSettingLog({ venueId: id, settingType: 'availability', action: '變更開放狀態',
+      previousValue: before.availability, newValue: after.availability, detail, changedBy: userId });
+  }
+  if (before.temporary_capacity !== after.temporary_capacity) {
+    recordVenueSettingLog({ venueId: id, settingType: 'capacity',
+      action: after.temporary_capacity === null ? '恢復原容量' : '設定臨時容量',
+      previousValue: before.temporary_capacity === null ? `原容量 ${before.capacity} 人` : `臨時容量 ${before.temporary_capacity} 人`,
+      newValue: after.temporary_capacity === null ? `恢復原容量 ${after.capacity} 人` : `臨時容量 ${after.temporary_capacity} 人`,
+      detail, changedBy: userId });
+  }
+}
+
 router.post('/closing/start', (req, res) => {
+  const opened = db.prepare("SELECT venue_id FROM venues WHERE availability = '開放中'").all()
+    .map(row => [row.venue_id, venueSettings(row.venue_id)]);
   closeAllOpenVenues();
+  for (const [id, before] of opened) logVenueStatusChange(id, before, req.user.userId, '閉館清場');
   notifyVenuesChanged();
   res.redirect(303, '/staff?clearance=1#closing-clearance');
 });
@@ -82,11 +116,13 @@ router.post('/venues/:id/status', (req, res) => {
     return renderDesk(res, { status: 404, error: '找不到這個場地' });
   }
   const mode = req.body?.mode;
+  const before = venueSettings(id);
   if (!['open', 'closed', 'reduced'].includes(mode)) {
     return renderDesk(res, { status: 400, error: '請選擇有效的場地狀態模式。' });
   }
   if (mode === 'open') {
     setVenueStatus(id, { mode: 'open' });
+    logVenueStatusChange(id, before, req.user.userId);
   } else if (mode === 'closed') {
     const closedReason = req.body?.closed_availability;
     if (!closedAvailabilityOptions.includes(closedReason)) {
@@ -107,6 +143,7 @@ router.post('/venues/:id/status', (req, res) => {
       return res.redirect(303, '/staff#venue-status');
     }
     setVenueStatus(id, { mode: 'closed', closedReason, reason, until });
+    logVenueStatusChange(id, before, req.user.userId, reason);
   } else {
     const limit = parseId(req.body?.temporary_capacity);
     const reasonRaw = typeof req.body?.temporary_capacity_reason === 'string'
@@ -128,6 +165,7 @@ router.post('/venues/:id/status', (req, res) => {
     if (!limit || !setVenueStatus(id, { mode: 'reduced', temporaryCapacity: limit, reason: reasonRaw, until })) {
       return renderDesk(res, { status: 400, error: '維修縮減須輸入 1 到原容量之間的臨時人數上限。' });
     }
+    logVenueStatusChange(id, before, req.user.userId, reasonRaw);
   }
   notifyVenuesChanged();
   res.redirect(303, '/staff#venue-status');
@@ -141,7 +179,18 @@ router.post('/venues/:id/availability', (req, res) => {
   if (!id || !availabilityOptions.includes(value)) {
     return renderDesk(res, { status: 400, error: '場地或開放狀態無效' });
   }
+  const before = db.prepare('SELECT availability FROM venues WHERE venue_id = ?').get(id);
   if (!setAvailability(id, value)) return renderDesk(res, { status: 404, error: '找不到這個場地' });
+  if (before && before.availability !== value) {
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'availability',
+      action: '變更開放狀態',
+      previousValue: before.availability,
+      newValue: value,
+      changedBy: req.user.userId,
+    });
+  }
   notifyVenuesChanged();
   res.redirect(303, '/staff#availability');
 });
@@ -166,8 +215,19 @@ router.post('/venues/:id/capacity', (req, res) => {
   if (limit !== null && reasonRaw.length > 120) {
     return renderDesk(res, { status: 400, error: '降容原因不可超過 120 字。' });
   }
+  const before = id ? db.prepare('SELECT capacity, temporary_capacity FROM venues WHERE venue_id = ?').get(id) : null;
   if (!id || limit === undefined || !setTemporaryCapacity(id, limit, { until, reason: reasonRaw })) {
     return renderDesk(res, { status: 400, error: '臨時容量須為 1 到原容量之間的整數。留空可恢復原容量。' });
+  }
+  if (before && before.temporary_capacity !== limit) {
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'capacity',
+      action: limit === null ? '恢復原容量' : '設定臨時容量',
+      previousValue: before.temporary_capacity === null ? `原容量 ${before.capacity} 人` : `臨時容量 ${before.temporary_capacity} 人`,
+      newValue: limit === null ? `恢復原容量 ${before.capacity} 人` : `臨時容量 ${limit} 人`,
+      changedBy: req.user.userId,
+    });
   }
   notifyVenuesChanged();
   res.redirect(303, '/staff#capacity');
@@ -178,8 +238,19 @@ router.post('/venues/:id/announcement', (req, res) => {
   if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
     return renderDesk(res, { status: 404, error: '找不到這個場地' });
   }
+  const existing = db.prepare('SELECT message, expires_at FROM venue_announcements WHERE venue_id = ?').get(id);
   if (req.body?.action === 'remove') {
     db.prepare('DELETE FROM venue_announcements WHERE venue_id = ?').run(id);
+    if (existing) {
+      recordVenueSettingLog({
+        venueId: id,
+        settingType: 'announcement',
+        action: '撤下場地公告',
+        previousValue: `${existing.message}（至 ${displayTaipeiMinute(existing.expires_at)}）`,
+        newValue: '已撤下',
+        changedBy: req.user.userId,
+      });
+    }
   } else {
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const expiresAt = parseTaipeiMinute(req.body?.expires_at);
@@ -191,6 +262,14 @@ router.post('/venues/:id/announcement', (req, res) => {
       VALUES (?, ?, ?, ?) ON CONFLICT(venue_id) DO UPDATE SET
         message = excluded.message, expires_at = excluded.expires_at, published_by = excluded.published_by
     `).run(id, message, expiresAt, req.user.userId);
+    recordVenueSettingLog({
+      venueId: id,
+      settingType: 'announcement',
+      action: existing ? '更新場地公告' : '發布場地公告',
+      previousValue: existing ? `${existing.message}（至 ${displayTaipeiMinute(existing.expires_at)}）` : '無',
+      newValue: `${message}（至 ${displayTaipeiMinute(expiresAt)}）`,
+      changedBy: req.user.userId,
+    });
   }
   notifyVenuesChanged();
   res.redirect(303, '/staff#announcements');
@@ -220,6 +299,22 @@ router.post('/check-in', (req, res) => {
     return renderDesk(res, {
       status: 409,
       error: `${result.user.display_name} 目前已在${result.insideVenue}，需要先 check-out 才能再 check-in`,
+      values,
+    });
+  }
+  if (result.error === 'daily-limit') {
+    return renderDesk(res, {
+      status: 409,
+      error: `${result.user.display_name} 今天已 check-in ${result.used} 次，已達每日上限 ${result.limit} 次，明天才能再 check-in`,
+      values,
+    });
+  }
+  if (result.error === 'reserved') {
+    const [first] = result.holds;
+    return renderDesk(res, {
+      status: 409,
+      error: `${result.venue.name}的空位保留給候補學生${result.holds.map(h => h.display_name).join('、')}，`
+        + `${first.held_until_label} 前未報到才會釋出（${result.venue.current_count} / ${result.venue.capacity} 人）`,
       values,
     });
   }

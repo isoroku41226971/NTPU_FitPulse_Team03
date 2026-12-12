@@ -1,7 +1,7 @@
 <%- include('../partials/header') %>
 <h1>首頁跑馬燈</h1>
 <p><a href="/staff">返回櫃台專區</a></p>
-<p>可能停開訊息會提前七天顯示。校園資訊會在設定的開始時間顯示。時間以台灣時間為準。</p>
+<p>一般公告從設定的開始時間顯示，可能停開訊息會提前七天顯示。首頁先播最新發布的公告，排程以台灣時間為準。</p>
 <% if (error) { %><p role="alert" class="notice notice-error"><%= error %></p><% } %>
 
 <h2><%= editing ? '編輯跑馬燈' : '新增跑馬燈' %></h2>
@@ -10,7 +10,7 @@
   <div class="field">
     <label for="bulletin-kind">訊息類型</label>
     <select id="bulletin-kind" name="kind">
-      <option value="campus" <%= editing?.kind === 'campus' ? 'selected' : '' %>>校園資訊</option>
+      <option value="campus" <%= editing?.kind === 'campus' ? 'selected' : '' %>>一般公告（加開場地、校園活動）</option>
       <option value="closure" <%= editing?.kind === 'closure' ? 'selected' : '' %>>場地可能停開</option>
     </select>
   </div>
@@ -25,7 +25,7 @@
   </div>
   <div class="field">
     <label for="bulletin-message">訊息內容（最多 180 字）</label>
-    <textarea id="bulletin-message" name="message" maxlength="180" required><%= editing?.message %></textarea>
+    <textarea id="bulletin-message" name="message" maxlength="180" placeholder="例如：今天羽球場 18:00 加開" required><%= editing?.message %></textarea>
   </div>
   <div class="field">
     <label for="bulletin-start">開始時間</label>
@@ -53,7 +53,7 @@
 <% } %>
 <% for (const item of items) { %>
   <article class="notice">
-    <h3><%= item.kind === 'closure' ? item.venue_name + '可能暫停開放' : '校園資訊' %></h3>
+    <h3><%= item.kind === 'closure' ? item.venue_name + '可能暫停開放' : '一般公告' %></h3>
     <p><%= item.message %></p>
     <p><%= displayTaipeiMinute(item.starts_at) %> ～ <%= displayTaipeiMinute(item.ends_at) %><%= item.ends_at <= now ? ' · 已到期' : '' %></p>
     <a href="/staff/bulletins?edit=<%= item.bulletin_id %>">編輯訊息</a>

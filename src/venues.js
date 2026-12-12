@@ -1,5 +1,6 @@
 const { db } = require('./db');
-const { displayTaipeiMinute } = require('./taipei-time');
+const { displayTaipeiMinute, taipeiMinute } = require('./taipei-time');
+const { refreshHolds } = require('./holds');
 
 function seedVenues() {
   const insert = db.prepare(`
@@ -66,12 +67,13 @@ const syncVenueClosuresTransaction = db.transaction(now => {
         closure_reason = NULL, closure_until = NULL
     WHERE closure_until <= ? AND availability <> '開放中'
   `).run(now).changes + applyScheduledClosures(now);
+  if (changes) refreshHolds();
   return changes > 0;
 });
 const syncVenueClosures = (now = Date.now()) => syncVenueClosuresTransaction.immediate(now);
 
-function expireTemporaryCapacities(now = Date.now()) {
-  return db.prepare(`
+const expireTemporaryCapacitiesTransaction = db.transaction(now => {
+  const changes = db.prepare(`
     UPDATE venues
     SET temporary_capacity = NULL,
         temporary_capacity_until = NULL,
@@ -79,33 +81,45 @@ function expireTemporaryCapacities(now = Date.now()) {
     WHERE temporary_capacity IS NOT NULL
       AND temporary_capacity_until IS NOT NULL
       AND temporary_capacity_until <= ?
-  `).run(now).changes > 0;
-}
+  `).run(now).changes;
+  if (changes) refreshHolds();
+  return changes > 0;
+});
+const expireTemporaryCapacities = (now = Date.now()) => expireTemporaryCapacitiesTransaction.immediate(now);
 
-function setAvailability(id, value) {
-  return db.prepare(`
+// Every change to a venue's status or capacity also updates held places (FP-53) in
+// the same transaction: reopening a venue or raising its capacity frees places for
+// the waitlist, and closing it puts current holds back to waiting.
+const setAvailabilityTransaction = db.transaction((id, value) => {
+  const changes = db.prepare(`
     UPDATE venues SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
       closure_reason = CASE WHEN availability <> ? THEN NULL ELSE closure_reason END,
       closure_until = CASE WHEN availability <> ? THEN NULL ELSE closure_until END,
       reopened_notice_until = CASE WHEN ? <> '開放中' THEN NULL ELSE reopened_notice_until END,
       availability = ? WHERE venue_id = ?
   `).run(value, Date.now(), value, value, value, value, id).changes;
-}
+  if (changes) refreshHolds();
+  return changes;
+});
+const setAvailability = (id, value) => setAvailabilityTransaction.immediate(id, value);
 
-function closeAllOpenVenues() {
-  return db.prepare(`
+const closeAllOpenVenuesTransaction = db.transaction(() => {
+  const changes = db.prepare(`
     UPDATE venues
     SET availability_changed_at = ?,
         reopened_notice_until = NULL,
         availability = '維護中'
     WHERE availability = '開放中'
   `).run(Date.now()).changes;
-}
+  if (changes) refreshHolds();
+  return changes;
+});
+const closeAllOpenVenues = () => closeAllOpenVenuesTransaction.immediate();
 
-function setTemporaryCapacity(id, limit, options = {}) {
+const setTemporaryCapacityTransaction = db.transaction((id, limit, options = {}) => {
   const until = limit === null ? null : (options.until ?? null);
   const reason = limit === null ? null : (options.reason || null);
-  return db.prepare(`
+  const changes = db.prepare(`
     UPDATE venues
     SET temporary_capacity = ?,
         temporary_capacity_until = ?,
@@ -113,7 +127,10 @@ function setTemporaryCapacity(id, limit, options = {}) {
         reopened_notice_until = CASE WHEN ? IS NOT NULL THEN NULL ELSE reopened_notice_until END
     WHERE venue_id = ? AND (? IS NULL OR ? <= capacity)
   `).run(limit, until, reason, limit, id, limit, limit).changes;
-}
+  if (changes) refreshHolds();
+  return changes;
+});
+const setTemporaryCapacity = (id, limit, options) => setTemporaryCapacityTransaction.immediate(id, limit, options);
 
 function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
   const now = Date.now();
@@ -165,38 +182,66 @@ function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = n
 
 const setVenueStatusTransaction = db.transaction((id, options) => {
   const changes = writeVenueStatus(id, options);
-  if (changes) cancelVenueClosureSchedule(id);
+  if (changes) {
+    cancelVenueClosureSchedule(id);
+    refreshHolds();
+  }
   return changes;
 });
 const setVenueStatus = (id, options) => setVenueStatusTransaction.immediate(id, options);
 
+// Expected reopening (S23): same Taipei day shows only the time.
+function reopenLabel(reopenAt, now) {
+  const target = taipeiMinute(reopenAt);
+  const sameDay = target.slice(0, 10) === taipeiMinute(now).slice(0, 10);
+  const when = sameDay ? target.slice(11) : `${target.slice(5, 7)}/${target.slice(8, 10)} ${target.slice(11)}`;
+  return `預計 ${when} 恢復開放`;
+}
+
 function listVenues(now = Date.now()) {
   syncVenueClosures(now);
   expireTemporaryCapacities(now);
+  // A paused venue reopens at the end time staff set on its status (FP-84) or, if none,
+  // when a closure bulletin covering now ends (S23).
+  const reopenings = new Map(db.prepare(`
+    SELECT venue_id, MAX(ends_at) AS reopen_at FROM dashboard_bulletins
+    WHERE kind = 'closure' AND withdrawn_at IS NULL AND starts_at <= ? AND ends_at > ?
+    GROUP BY venue_id
+  `).all(now, now).map(row => [row.venue_id, row.reopen_at]));
   return db.prepare(`
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
            v.current_count, v.availability, v.temporary_capacity,
            v.temporary_capacity_until, v.temporary_capacity_reason,
            v.availability_changed_at, v.closure_reason, v.closure_until, v.reopened_notice_until,
-           a.message AS announcement, a.expires_at AS announcement_expires_at
+           a.message AS announcement, a.expires_at AS announcement_expires_at,
+           (SELECT COUNT(*) FROM waitlist_entries w
+             WHERE w.venue_id = v.venue_id AND w.status IN ('waiting', 'held')) AS waitlist_count,
+           (SELECT COUNT(*) FROM waitlist_entries w
+             WHERE w.venue_id = v.venue_id AND w.status = 'held') AS held_count
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
     ORDER BY v.venue_id
   `).all(now).map(venue => {
+    // Held places (FP-53) are not free: only the waitlisted student can use them, so
+    // they count as taken for the colour, the label and admission.
+    const taken = venue.current_count + venue.held_count;
     // Compare exact occupancy before rounding any display values.
-    const ratio = venue.current_count / venue.capacity;
+    const ratio = taken / venue.capacity;
     const crowd = ratio >= 0.9 ? 'red' : ratio >= 0.6 ? 'yellow' : 'green';
     const closed = venue.availability !== '開放中';
     const reduced = !closed && venue.temporary_capacity !== null;
     const displayStatus = closed ? (venue.availability === '維護中' ? 'maintenance' : 'closed') : (reduced ? 'reduced' : 'open');
-    const canEnter = !closed && venue.current_count < venue.capacity;
+    const canEnter = !closed && taken < venue.capacity;
+    // Waitlist (FP-51): only an open venue with no free place can be waited for.
+    const canJoinWaitlist = !closed && taken >= venue.capacity;
     const openStatus = reduced ? '維修縮減' : '開放中';
     const admission = closed
       ? (displayStatus === 'maintenance' ? '維護中 · 停止入場' : (venue.closure_reason ? '暫停開放' : '暫停開放 · 課程使用中'))
-      : openStatus + (canEnter ? ' · 可入場' : ' · 已滿');
-    const label = closed ? '暫停入場' : venue.current_count >= venue.capacity
-      ? '已達容量上限'
+      : openStatus + (canEnter ? ' · 可入場' : venue.current_count < venue.capacity ? ' · 名額保留給候補' : ' · 已滿');
+    const held_label = venue.held_count ? `${venue.held_count} 個名額保留給候補中` : '';
+    const label = closed ? '暫停入場' : taken >= venue.capacity
+      ? (venue.current_count >= venue.capacity ? '已達容量上限' : '名額保留給候補')
       : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
     const changedAt = venue.availability_changed_at;
     const untilLabel = venue.temporary_capacity_until ? displayTaipeiMinute(venue.temporary_capacity_until) : null;
@@ -206,9 +251,10 @@ function listVenues(now = Date.now()) {
       if (venue.temporary_capacity_reason) maintenanceLabel += `（${venue.temporary_capacity_reason}）`;
       if (untilLabel) maintenanceLabel += ` · 預計 ${untilLabel} 自動恢復`;
     }
-    return { ...venue, canEnter, admission, crowd, label, display_status: displayStatus,
-      reopen_at: venue.closure_until,
-      reopen_label: venue.closure_until === null ? null : `預計 ${displayTaipeiMinute(venue.closure_until)} 恢復開放`,
+    const reopenAt = closed ? (venue.closure_until ?? reopenings.get(venue.venue_id) ?? null) : null;
+    return { ...venue, canEnter, canJoinWaitlist, admission, held_label, crowd, label, display_status: displayStatus,
+      reopen_at: reopenAt,
+      reopen_label: reopenAt === null ? null : reopenLabel(reopenAt, now),
       temporary_capacity_until_label: untilLabel,
       temporary_capacity_label: maintenanceLabel,
       availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };

@@ -1,0 +1,32 @@
+<dialog id="staff-drawer" class="staff-drawer" aria-labelledby="staff-drawer-title">
+  <div class="staff-drawer-heading">
+    <h2 id="staff-drawer-title">櫃台選單</h2>
+    <form method="dialog"><button type="submit" class="staff-drawer-close" autofocus>關閉</button></form>
+  </div>
+  <nav aria-label="櫃台功能">
+    <ul>
+      <% const sections = [
+        ['home', '/staff', '櫃台首頁'],
+        ['reports', '/staff/reports', '場地問題回報'],
+        ['bulletins', '/staff/bulletins', '首頁跑馬燈'],
+        ['daily-usage', '/staff/daily-usage', '場地使用日報'],
+        ['peak-hours', '/staff/peak-hours', '尖峰人潮圖'],
+        ['venue-logs', '/staff/venue-logs', '場地設定變更紀錄'],
+      ]; %>
+      <% for (const [section, href, label] of sections) { %>
+        <li>
+          <a href="<%= href %>" <% if (staffSection === section) { %>aria-current="page"<% } %>>
+            <%= label %>
+            <% if (section === 'reports') { %>
+              <span id="report-notification" data-count="<%= locals.reportCount %>" role="status" <%= locals.reportCount == null ? 'hidden' : '' %>>
+                <% if (locals.reportCount != null) { %>（<%= locals.reportCount %> 件待處理）<% } %>
+              </span>
+            <% } %>
+          </a>
+        </li>
+      <% } %>
+    </ul>
+  </nav>
+</dialog>
+<script src="/js/staff-drawer.js" defer></script>
+<script src="/js/staff-notifications.js" defer></script>

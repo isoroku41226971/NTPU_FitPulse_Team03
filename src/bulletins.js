@@ -30,6 +30,7 @@ function venueStatusBulletins(now) {
     const untilPart = item.temporary_capacity_until ? `，預計 ${displayTaipeiMinute(item.temporary_capacity_until)} 自動恢復` : '';
     return {
       id: -2000 - item.venue_id,
+      kind: 'capacity',
       venueId: item.venue_id,
       text: `${item.name}臨時容量調整為 ${item.temporary_capacity} 人（原容量 ${item.capacity} 人）${reasonPart}${untilPart}`,
       endsAt: item.temporary_capacity_until ?? null,
@@ -62,6 +63,18 @@ function venueStatusBulletins(now) {
 }
 
 function publicBulletins(now = Date.now()) {
+  const venueNotices = db.prepare(`
+    SELECT a.venue_id, a.message, a.expires_at, v.name AS venue_name
+    FROM venue_announcements a JOIN venues v USING (venue_id)
+    WHERE a.expires_at > ?
+    ORDER BY a.venue_id
+  `).all(now).map(item => ({
+    id: -1000 - item.venue_id,
+    kind: 'venue',
+    text: `${item.venue_name}公告：${item.message}（至 ${displayTaipeiMinute(item.expires_at)}）`,
+    endsAt: item.expires_at,
+  }));
+
   const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
   const publishedClosures = upcomingClosures.filter(item => item.publishesAt <= now);
   const scheduled = db.prepare(`
@@ -69,16 +82,17 @@ function publicBulletins(now = Date.now()) {
     FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
     WHERE b.withdrawn_at IS NULL AND b.ends_at > ?
       AND b.starts_at <= CASE b.kind WHEN 'closure' THEN ? ELSE ? END
-    ORDER BY b.kind = 'campus', b.starts_at, b.bulletin_id
+    ORDER BY b.bulletin_id DESC
   `).all(now, now + previewWindowMs, now).map(item => ({
     id: item.bulletin_id,
+    kind: item.kind,
     text: item.kind === 'closure'
       ? `${item.venue_name}可能暫停開放（${displayTaipeiMinute(item.starts_at)} ～ ${displayTaipeiMinute(item.ends_at)}）：${item.message}`
-      : `校園資訊：${item.message}`,
+      : item.message,
     endsAt: item.ends_at,
   }));
 
-  return [...activeClosures, ...openNotices, ...publishedClosures, ...capacityNotices, ...scheduled];
+  return [...venueNotices, ...activeClosures, ...openNotices, ...publishedClosures, ...capacityNotices, ...scheduled];
 }
 
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {
@@ -86,7 +100,7 @@ function renderSettings(res, { status = 200, error = null, editing = null } = {}
   const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
   const items = db.prepare(`
     SELECT b.*, v.name AS venue_name FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
-    WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.starts_at DESC
+    WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.bulletin_id DESC
   `).all(now);
   const venues = db.prepare('SELECT venue_id, name FROM venues ORDER BY venue_id').all();
   res.status(status).render('staff/bulletins', {
