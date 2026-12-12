@@ -200,7 +200,102 @@
 .operations-grid .report-form { min-width: 0; }
 .operations-grid h3 { margin: 0; }
 .venue-announcement, .venue-report-message { white-space: pre-wrap; overflow-wrap: anywhere; }
-.report-photo { display: block; max-width: min(100%, 400px); max-height: 300px; object-fit: contain; }
+.report-photo { display: block; max-width: min(100%, 400px); max-height: 300px; object-fit: contain; border-radius: 6px; }
+.report-photo-wrap { margin: 12px 0; }
+.report-photo-trigger {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-decoration: none;
+  cursor: zoom-in;
+}
+.report-photo-hint { font-size: 12px; color: var(--brand-deep); text-decoration: underline; }
+.report-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+.report-card-header h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.report-meta { margin: 4px 0 8px; font-size: 13px; color: #4b5563; }
+.report-note-saved {
+  margin: 10px 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--brand-deep);
+  border-radius: 4px;
+  background: #fff;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.report-manage-form { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.report-manage-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.report-note-field { flex: 1 1 260px; min-width: 0; }
+.report-manage-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.report-merge-form {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--grey-rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.report-lightbox {
+  max-width: min(92vw, 960px);
+  max-height: 90vh;
+  padding: 16px;
+  border: 0;
+  border-radius: 10px;
+  background: #fff;
+  color: var(--text);
+}
+.report-lightbox::backdrop { background: rgba(17, 24, 39, .72); }
+.report-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.report-lightbox-bar p { margin: 0; font-weight: 500; }
+.report-lightbox-bar form { margin: 0; }
+.report-lightbox img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(90vh - 88px);
+  margin: 0 auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.my-reports { margin-top: 32px; max-width: 720px; }
+.my-report-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.my-report { padding: 14px 18px; border-radius: 8px; background: var(--grey-fill); }
+.my-report-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.my-report-header h3 { margin: 0; font-size: 15px; font-weight: 700; }
+.my-report .venue-report-message { margin: 6px 0; }
+
+.notice-overstay {
+  background: #fff4ed;
+  border-left: 4px solid #c2410c;
+  color: #9a3412;
+}
+.report-table tbody tr.visit-overstay { background: #fff7ed; }
+.report-table tbody tr.visit-overstay:hover { background: #ffedd5; }
+.visit-stay-cell { display: flex; flex-direction: column; gap: 4px; }
+.visit-stay-label { font-variant-numeric: tabular-nums; font-weight: 500; }
+.overstay-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #ffedd5;
+  color: #9a3412;
+  font-size: 12px;
+  font-weight: 700;
+}
 #dashboard-bulletins {
   padding: 12px 16px;
   border-left: 4px solid var(--brand-deep);
