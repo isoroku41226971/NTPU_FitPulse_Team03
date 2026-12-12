@@ -39,8 +39,18 @@
   <% if (editing) { %><a href="/staff/bulletins">取消編輯</a><% } %>
 </form>
 
-<h2>已排程與曾發布的訊息</h2>
-<% if (!items.length) { %><p>目前沒有跑馬燈訊息。</p><% } %>
+<h2>跑馬燈訊息清單</h2>
+<% if (!items.length && !statusNotices.length) { %><p>目前沒有跑馬燈訊息。</p><% } %>
+<% for (const item of statusNotices) { %>
+  <article class="notice" data-status-notice>
+    <h3>場地狀態自動公告</h3>
+    <p><%= item.text %></p>
+    <% if (item.upcoming && item.publishesAt > now) { %>
+      <p>預計 <%= displayTaipeiMinute(item.publishesAt) %> 發布至首頁</p>
+    <% } %>
+    <p><a href="/staff#venue-status-<%= item.venueId %>">前往場地狀態</a>。請在場地設定中修改或結束這則公告。</p>
+  </article>
+<% } %>
 <% for (const item of items) { %>
   <article class="notice">
     <h3><%= item.kind === 'closure' ? item.venue_name + '可能暫停開放' : '一般公告' %></h3>
