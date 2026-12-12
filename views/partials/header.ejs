@@ -14,6 +14,11 @@
   <header class="site-header">
     <a class="brand" href="/">NTPU FitPulse</a>
     <nav>
+      <% if (locals.currentUser?.role === 'student') { %>
+        <button id="student-drawer-trigger" type="button" aria-controls="student-drawer" aria-expanded="false" aria-haspopup="dialog">
+          <span aria-hidden="true">☰</span> 學生選單
+        </button>
+      <% } %>
       <a href="/">首頁</a>
       <% const currentUser = locals.currentUser; %>
       <% if (currentUser && currentUser.role === 'staff') { %>
@@ -21,10 +26,6 @@
       <% } %>
       <% if (currentUser && currentUser.role === 'kiosk') { %>
         <a href="/kiosk">學生登記站</a>
-      <% } %>
-      <% if (currentUser && currentUser.role === 'student') { %>
-        <a href="/reports">回報場地問題</a>
-        <a href="/card">綁定學生證</a>
       <% } %>
       <% if (currentUser) { %>
         <span class="nav-user"><%= currentUser.name %></span>
@@ -36,4 +37,5 @@
       <% } %>
     </nav>
   </header>
+  <% if (locals.currentUser?.role === 'student') { %><%- include('student-drawer') %><% } %>
   <main class="container">

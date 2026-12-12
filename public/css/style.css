@@ -137,6 +137,68 @@ a:hover { color: var(--brand); }
 .site-header :focus-visible { outline-color: #fff; }
 
 .nav-user { padding: 4px 6px 4px 12px; opacity: .85; border-left: 1px solid rgba(255, 255, 255, .45); margin-left: 4px; }
+#student-drawer-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--brand-deep);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+#student-drawer {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: min(20rem, calc(100% - 2.5rem));
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 20px 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--text);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+body:has(#student-drawer[open]) { overflow: hidden; }
+#student-drawer::backdrop { background: rgba(17, 24, 39, .45); }
+@media (prefers-reduced-motion: no-preference) {
+  #student-drawer[open] { animation: student-drawer-enter 200ms ease-out; }
+}
+@keyframes student-drawer-enter { from { transform: translateX(-100%); } }
+
+.student-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.student-drawer-heading h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.student-drawer-heading button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--grey-rule);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--brand-deep);
+  font: inherit;
+  cursor: pointer;
+}
+#student-drawer ul { display: grid; gap: 4px; margin: 16px 0 0; padding: 0; list-style: none; }
+#student-drawer a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-inline-start: 3px solid transparent;
+  border-radius: 4px;
+  color: var(--text);
+  text-decoration: none;
+}
+#student-drawer a:hover, #student-drawer a[aria-current="page"] { background: var(--brand-tint); }
+#student-drawer a[aria-current="page"] { border-inline-start-color: var(--brand-deep); font-weight: 700; }
+
 .nav-logout { margin: 0; }
 .nav-logout button {
   padding: 4px 10px;

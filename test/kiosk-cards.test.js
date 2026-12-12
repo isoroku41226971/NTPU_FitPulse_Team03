@@ -94,6 +94,20 @@ test('FP-97: kiosk role isolation and student card binding permissions work clea
   assert.equal((await request('/staff/check-out', student1Cookie, { visit_id: 1 })).status, 403);
 });
 
+test('the student drawer contains the two student links and stays out of other roles', async () => {
+  const student = await (await request('/', student1Cookie)).text();
+  const header = student.match(/<header class="site-header">([\s\S]*?)<\/header>/)[1];
+  assert.match(header, /aria-controls="student-drawer" aria-expanded="false"/);
+  assert.match(header, /href="\/">首頁/);
+  assert.doesNotMatch(header, /href="\/(reports|card)"/);
+  const drawer = student.match(/<dialog id="student-drawer"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+  assert.match(drawer, /href="\/reports">回報場地問題/);
+  assert.match(drawer, /href="\/card">綁定學生證/);
+  for (const cookie of [null, staffCookie, kioskCookie]) {
+    assert.doesNotMatch(await (await request('/', cookie)).text(), /student-drawer/);
+  }
+});
+
 test('FP-97: students can bind, reject duplicates, replace, and unbind their cards on /card', async () => {
   // Invalid card UID
   assert.equal((await request('/card/bind', student1Cookie, { card_uid: '!!' })).status, 400);
