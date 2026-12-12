@@ -84,6 +84,14 @@ test('FP-97: kiosk role isolation and student card binding permissions work clea
   assert.equal((await request('/kiosk', staffCookie)).status, 403);
   assert.equal((await request('/card', staffCookie)).status, 403);
   assert.equal((await request('/card', student1Cookie)).status, 200);
+
+  // Only kiosk and staff can trigger check-in / check-out (guests redirect 302, students get 403)
+  assert.equal((await request('/kiosk/card', null, { venue_id: 1, card_uid: 'TEST' })).status, 302);
+  assert.equal((await request('/kiosk/account', null, { venue_id: 1, identifier: 'student01', password: STUDENT_PASSWORD })).status, 302);
+  assert.equal((await request('/kiosk/card', student1Cookie, { venue_id: 1, card_uid: 'TEST' })).status, 403);
+  assert.equal((await request('/kiosk/account', student1Cookie, { venue_id: 1, identifier: 'student01', password: STUDENT_PASSWORD })).status, 403);
+  assert.equal((await request('/staff/check-in', student1Cookie, { username: 'student01', venue_id: 1 })).status, 403);
+  assert.equal((await request('/staff/check-out', student1Cookie, { visit_id: 1 })).status, 403);
 });
 
 test('FP-97: students can bind, reject duplicates, replace, and unbind their cards on /card', async () => {
@@ -151,20 +159,52 @@ test('FP-97: kiosk supports card mode, account mode, and verified on-site card b
   assert.match(outCardRes.headers.get('location'), /venue_id=2&mode=card&action=out/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 2').get().current_count, 0);
 
-  // Account mode: identifier check-in and automatic check-out at venue 3
-  const inAcctRes = await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02' });
+  // Account mode requires student password verification before check-in/out at venue 3
+  assert.equal((await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02', password: '' })).status, 400);
+  assert.equal((await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02', password: 'wrong' })).status, 401);
+  assert.equal((await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'nobody', password: STUDENT_PASSWORD })).status, 401);
+  assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 3').get().current_count, 0);
+
+  const inAcctRes = await request('/kiosk/account', kioskCookie, {
+    venue_id: 3,
+    identifier: 'student02',
+    password: STUDENT_PASSWORD,
+  });
   assert.equal(inAcctRes.status, 303);
   assert.match(inAcctRes.headers.get('location'), /venue_id=3&mode=account&action=in/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 3').get().current_count, 1);
 
-  const outAcctRes = await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02' });
+  const outAcctRes = await request('/kiosk/account', kioskCookie, {
+    venue_id: 3,
+    identifier: 'student02',
+    password: STUDENT_PASSWORD,
+  });
   assert.equal(outAcctRes.status, 303);
   assert.match(outAcctRes.headers.get('location'), /venue_id=3&mode=account&action=out/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 3').get().current_count, 0);
 
+  if (db.pragma('table_info(users)').some(c => c.name === 'student_number')) {
+    assert.equal((await request('/kiosk/account', kioskCookie, {
+      venue_id: 3,
+      identifier: '00000002',
+      password: STUDENT_PASSWORD,
+    })).status, 303);
+    assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 3').get().current_count, 1);
+    assert.equal((await request('/kiosk/account', kioskCookie, {
+      venue_id: 3,
+      identifier: '00000002',
+      password: STUDENT_PASSWORD,
+    })).status, 303);
+    assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 3').get().current_count, 0);
+  }
+
   // Enforces closed / full venue rules on kiosk too
   setAvailability(3, '維護中');
-  assert.equal((await request('/kiosk/account', kioskCookie, { venue_id: 3, identifier: 'student02' })).status, 409);
+  assert.equal((await request('/kiosk/account', kioskCookie, {
+    venue_id: 3,
+    identifier: 'student02',
+    password: STUDENT_PASSWORD,
+  })).status, 409);
 });
 
 test('FP-97: PC/SC reader SSE endpoint restricts access and streams card events with initial replay guard', async () => {

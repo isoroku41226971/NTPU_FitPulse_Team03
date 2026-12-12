@@ -63,7 +63,11 @@
         <div class="field">
           <label for="kiosk-identifier">學生帳號或學號</label>
           <input id="kiosk-identifier" name="identifier" type="text" autocomplete="off" value="<%= values.identifier || '' %>" placeholder="例如：student01 或學號 00000001" required <%= mode === 'account' ? 'autofocus' : '' %>>
-          <p class="lead">忘記帶卡時可輸入學生帳號或學號直接辦理進場或離場。</p>
+        </div>
+        <div class="field">
+          <label for="kiosk-account-password">學生密碼</label>
+          <input id="kiosk-account-password" name="password" type="password" autocomplete="off" required>
+          <p class="lead">忘記帶卡時請輸入學生帳號（或學號）與密碼，驗證本人後自動辦理進場或離場。</p>
         </div>
         <div>
           <button type="submit" class="btn">確認進／出場</button>

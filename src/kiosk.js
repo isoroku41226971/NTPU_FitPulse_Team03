@@ -173,21 +173,24 @@ kioskRouter.post('/account', (req, res) => {
     return renderKiosk(res, { status: 400, mode: 'account', error: '請選擇有效的場地。' });
   }
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
-  if (!identifier) {
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!identifier || !password) {
     return renderKiosk(res, {
       status: 400,
       venueId: venue.venue_id,
       mode: 'account',
-      error: '請輸入學生帳號或學號。',
+      error: '請輸入學生帳號（或學號）和密碼。',
+      values: { identifier },
     });
   }
   const student = findStudentByIdentifier(identifier);
-  if (!student) {
+  const verified = authenticate(student ? student.username : '', password);
+  if (!student || !verified || verified.role !== 'student') {
     return renderKiosk(res, {
-      status: 400,
+      status: 401,
       venueId: venue.venue_id,
       mode: 'account',
-      error: '查無此學生帳號或學號。',
+      error: '學生帳號（或學號）或密碼錯誤。',
       values: { identifier },
     });
   }
