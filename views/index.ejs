@@ -29,6 +29,12 @@
     <p class="dashboard-subtitle">出門前，先看看哪裡還有空間。免登入查看，櫃台 check-in / check-out 後自動更新。</p>
   <% if (message) { %><p class="notice notice-success" role="status"><%= message %></p><% } %>
   <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
+  <% if (student) { %>
+    <%# Held places (FP-53): the student's own in-app notices, kept up to date by dashboard.js. %>
+    <div id="waitlist-notices" role="status" aria-live="polite">
+      <% notices.forEach(notice => { %><p class="notice waitlist-notice waitlist-notice-<%= notice.kind %>"><%= notice.text %></p><% }) %>
+    </div>
+  <% } %>
   </div>
   <div class="dashboard-toolbar">
     <div class="dashboard-toolbar-meta">
@@ -56,14 +62,20 @@
     <button class="btn" id="show-all-venues" type="button">查看全部</button>
   </div>
   <div class="venue-grid">
-    <% for (const venue of venues) { %>
-      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
+    <% venues.forEach((venue, index) => { %>
+      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" data-order="<%= index %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <div class="venue-card-body">
-          <div class="venue-heading">
-            <img class="venue-sport-icon" src="/images/venues/venue-<%= venue.venue_id %>.png" alt="" width="44" height="44" decoding="async">
-            <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+          <div class="venue-card-title">
+            <div class="venue-heading">
+              <img class="venue-sport-icon" src="/images/venues/venue-<%= venue.venue_id %>.png" alt="" width="64" height="64" decoding="async">
+              <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+            </div>
+            <button class="venue-favorite" type="button" aria-pressed="false" aria-label="收藏<%= venue.name %>" title="收藏<%= venue.name %>" hidden>
+              <span aria-hidden="true">☆</span>
+            </button>
           </div>
           <p class="venue-admission"><%= venue.admission %></p>
+          <p class="venue-reopen" data-reopen-at="<%= venue.reopen_at || '' %>" <%= venue.reopen_label ? '' : 'hidden' %>><%= venue.reopen_label || '' %></p>
           <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
           <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
           <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">
@@ -71,9 +83,12 @@
           </p>
           <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
           <p class="venue-waitlist">候補 <span class="waitlist-count"><%= venue.waitlist_count %></span> 人</p>
+          <p class="venue-held" <%= venue.held_count ? '' : 'hidden' %>><%= venue.held_label %></p>
           <% if (student) { const mine = waitlist.find(entry => entry.venue_id === venue.venue_id); %>
             <div class="waitlist-mine" <%= mine ? '' : 'hidden' %>>
-              <p>你排第 <strong class="waitlist-position"><%= mine ? mine.position : '' %></strong> 位</p>
+              <% const held = mine && mine.status === 'held'; %>
+              <p class="waitlist-queued" <%= held ? 'hidden' : '' %>>你排第 <strong class="waitlist-position"><%= mine ? mine.position : '' %></strong> 位</p>
+              <p class="waitlist-held" <%= held ? '' : 'hidden' %>><strong>名額保留給你</strong>，請在 <strong class="waitlist-deadline"><%= held ? mine.held_until_label : '' %></strong> 前到櫃台 check-in</p>
               <form method="post" action="/waitlist/cancel">
                 <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
                 <button type="submit" class="btn" aria-label="取消<%= venue.name %>的候補">取消候補</button>
@@ -90,7 +105,7 @@
           <% if (venue.venue_id === 2) { %><%- include('partials/chongyue-hours') %><% } %>
         </div>
       </article>
-    <% } %>
+    <% }) %>
   </div>
 </section>
 

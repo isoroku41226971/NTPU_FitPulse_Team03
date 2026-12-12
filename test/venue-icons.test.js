@@ -32,7 +32,12 @@ test('FP-61: dashboard renders pixel-art sport badge icons for all four venues',
   for (const [id, name] of [[1, '重訓室'], [2, '羽球場'], [3, '桌球室'], [4, '排球場']]) {
     assert.match(
       html,
-      new RegExp(`data-venue-id="${id}"[\\s\\S]*?<img class="venue-sport-icon" src="\\/images\\/venues\\/venue-${id}\\.png"[^>]*>[\\s\\S]*?<h2 id="venue-${id}">${name}<\\/h2>`)
+      new RegExp(`data-venue-id="${id}"[\\s\\S]*?<img class="venue-sport-icon" src="\\/images\\/venues\\/venue-${id}\\.png"[^>]*width="64" height="64"[^>]*>[\\s\\S]*?<h2 id="venue-${id}">${name}<\\/h2>`)
     );
   }
+
+  const cssRes = await fetch(`${base}/css/style.css`);
+  assert.equal(cssRes.status, 200);
+  const css = await cssRes.text();
+  assert.match(css, /\.venue-sport-icon\s*\{[^}]*width:\s*64px;[^}]*height:\s*64px;/s);
 });

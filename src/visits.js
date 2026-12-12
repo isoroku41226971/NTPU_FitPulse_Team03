@@ -3,10 +3,9 @@
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
-
-// Fair use (design rule, Sprint 2): each student can check in at most 3 times per
-// day, across all venues. Every check-in counts, so a check-out gives nothing back.
-const DAILY_CHECK_IN_LIMIT = 3;
+// Fair use (S9): at most 3 check-ins per student per day, see src/fair-use.js.
+const { DAILY_CHECK_IN_LIMIT, checkInsToday } = require('./fair-use');
+const { clock, refreshHolds, heldCount, heldEntry, holdsAt } = require('./holds');
 
 // Students that staff can check in, for the front-desk form.
 function listStudents() {
@@ -15,11 +14,22 @@ function listStudents() {
     .all();
 }
 
+const OVERSTAY_MINUTES = 120;
+
+function formatStayDuration(minutes) {
+  const mins = Math.max(0, Math.floor(Number(minutes) || 0));
+  if (mins < 60) return `已入場 ${mins} 分鐘`;
+  const hours = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem === 0 ? `已入場 ${hours} 小時` : `已入場 ${hours} 小時 ${rem} 分`;
+}
+
 // Everyone who is inside a venue right now (checked_out_at IS NULL), newest first.
 function listOpenVisits() {
   return db
     .prepare(`
       SELECT v.visit_id, v.user_id, v.venue_id, v.checked_in_at,
+             CAST((julianday('now', 'localtime') - julianday(v.checked_in_at)) * 1440 AS INTEGER) AS stay_minutes,
              u.username, u.display_name, n.name AS venue_name
       FROM visits v
       JOIN users u ON u.user_id = v.user_id
@@ -27,7 +37,16 @@ function listOpenVisits() {
       WHERE v.checked_out_at IS NULL
       ORDER BY v.visit_id DESC
     `)
-    .all();
+    .all()
+    .map(row => {
+      const stayMinutes = Math.max(0, Number(row.stay_minutes) || 0);
+      return {
+        ...row,
+        stay_minutes: stayMinutes,
+        stay_label: formatStayDuration(stayMinutes),
+        is_overstay: stayMinutes >= OVERSTAY_MINUTES,
+      };
+    });
 }
 
 // One visit with the student's and the venue's names, or undefined.
@@ -46,7 +65,7 @@ function getVisit(visitId) {
 
 // Runs as one write transaction. Throwing inside it rolls everything back, so a
 // rejected check-in never leaves a visit row or a changed count behind.
-const checkInTransaction = db.transaction((username, venueId) => {
+const checkInTransaction = db.transaction((username, venueId, now) => {
   const user = db
     .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')
     .get(username);
@@ -57,7 +76,9 @@ const checkInTransaction = db.transaction((username, venueId) => {
                      current_count, availability FROM venues WHERE venue_id = ?`)
     .get(venueId);
   if (!venue) return { error: 'unknown-venue' };
-  if (venue.availability !== '開放中') return { error: 'closed', venue };
+  // Held places (FP-53): expire old holds first, so a hold past its 10 minutes is free.
+  const holdsChanged = refreshHolds(now);
+  if (venue.availability !== '開放中') return { error: 'closed', venue, holdsChanged };
 
   // Design rule 2: a student can be inside only one venue at a time.
   const open = db
@@ -66,45 +87,49 @@ const checkInTransaction = db.transaction((username, venueId) => {
       WHERE v.user_id = ? AND v.checked_out_at IS NULL
     `)
     .get(user.user_id);
-  if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name };
+  if (open) return { error: 'already-inside', user, venue, insideVenue: open.venue_name, holdsChanged };
 
-  // "Today" is the server's local date, the same clock that fills checked_in_at,
-  // so the count starts again at local midnight.
-  const { used } = db
-    .prepare(`SELECT COUNT(*) AS used FROM visits
-      WHERE user_id = ? AND date(checked_in_at) = date('now', 'localtime')`)
-    .get(user.user_id);
+  const used = checkInsToday(user.user_id);
   if (used >= DAILY_CHECK_IN_LIMIT) {
-    return { error: 'daily-limit', user, venue, used, limit: DAILY_CHECK_IN_LIMIT };
+    return { error: 'daily-limit', user, venue, used, limit: DAILY_CHECK_IN_LIMIT, holdsChanged };
   }
 
-  if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
+  if (venue.current_count >= venue.capacity) return { error: 'full', user, venue, holdsChanged };
+  // Design rule 2: a held place is only for the student it is held for.
+  if (!heldEntry(user.user_id, venue.venue_id)
+      && venue.current_count + heldCount(venue.venue_id) >= venue.capacity) {
+    return { error: 'reserved', user, venue, holds: holdsAt(venue.venue_id), holdsChanged };
+  }
   db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
   // Waitlist (FP-51): a student who is now inside no longer waits for this venue.
   db.prepare(`UPDATE waitlist_entries SET status = 'done', ended_at = datetime('now', 'localtime')
     WHERE user_id = ? AND venue_id = ? AND status IN ('waiting', 'held')`).run(user.user_id, venue.venue_id);
+  // Now inside: a hold this student has elsewhere goes back to waiting, and a student
+  // who just used their 3rd check-in leaves the other queues.
+  refreshHolds(now);
   return { visit: getVisit(info.lastInsertRowid) };
 });
 
 // Check a student in to a venue. Returns { visit } on success, or { error } with
-// 'unknown-student', 'unknown-venue', 'closed', 'already-inside', 'daily-limit' or
-// 'full'. Nothing is saved on error.
+// 'unknown-student', 'unknown-venue', 'closed', 'already-inside', 'daily-limit', 'full'
+// or 'reserved' (the free places are held for waitlisted students, FP-53). No visit is
+// saved on error; expired holds are still passed on (holdsChanged).
 // Last place (FP-25, S6): `immediate` takes the write lock before the capacity is read.
 // A second check-in from another connection waits for that lock, then reads the new
 // count and gets 'full'. With an ordinary (deferred) transaction it would read the old
 // count and then fail with SQLITE_BUSY, a 500 page for the staff.
 // test/concurrency.test.js checks this with real parallel connections.
-function checkIn(username, venueId) {
-  const result = checkInTransaction.immediate(username, venueId);
+function checkIn(username, venueId, now = clock.now()) {
+  const result = checkInTransaction.immediate(username, venueId, now);
   // After the commit: push the new headcount to open dashboards (FP-23).
-  if (result.visit) notifyVenuesChanged();
+  if (result.visit || result.holdsChanged) notifyVenuesChanged();
   return result;
 }
 
 // Target a specific visit, not just a student: an old form must never check out
 // a newer visit after that student has left and checked in again.
-const checkOutTransaction = db.transaction(visitId => {
+const checkOutTransaction = db.transaction((visitId, now) => {
   const visit = getVisit(visitId);
   if (!visit || visit.checked_out_at !== null) return { error: 'not-inside' };
 
@@ -112,16 +137,27 @@ const checkOutTransaction = db.transaction(visitId => {
     WHERE visit_id = ? AND checked_out_at IS NULL`).run(visitId);
   db.prepare('UPDATE venues SET current_count = current_count - 1 WHERE venue_id = ?')
     .run(visit.venue_id);
+  // Held places (FP-53): the freed place is held for the first student in line.
+  refreshHolds(now);
   return { visit: getVisit(visitId) };
 });
 
 // Serialize competing staff requests. Both writes commit together; failures
 // roll back both, and a repeated request cannot decrement the count again.
 // Closed venues still allow people to leave.
-function checkOut(visitId) {
-  const result = checkOutTransaction.immediate(visitId);
+function checkOut(visitId, now = clock.now()) {
+  const result = checkOutTransaction.immediate(visitId, now);
   if (result.visit) notifyVenuesChanged();
   return result;
 }
 
-module.exports = { DAILY_CHECK_IN_LIMIT, listStudents, listOpenVisits, getVisit, checkIn, checkOut };
+module.exports = {
+  DAILY_CHECK_IN_LIMIT,
+  OVERSTAY_MINUTES,
+  formatStayDuration,
+  listStudents,
+  listOpenVisits,
+  getVisit,
+  checkIn,
+  checkOut,
+};
