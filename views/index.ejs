@@ -14,10 +14,12 @@
   </div>
 </section>
 
-<section class="venue-dashboard" aria-labelledby="dashboard-title">
+<section class="venue-dashboard" aria-labelledby="dashboard-title" data-student="<%= student %>">
   <p class="demo-label">Demo data · 虛構示範資料</p>
   <h1 id="dashboard-title">各場地人數看板</h1>
   <p class="lead">出門前，先看看哪裡還有空間。</p>
+  <% if (message) { %><p class="notice notice-success" role="status"><%= message %></p><% } %>
+  <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
   <%- include('partials/chongyue-hours') %>
   <p class="muted">免登入查看。櫃台 check-in / check-out 後，人數會自動更新，不用重新整理。</p>
   <p id="live-status" class="live-status" data-state="loading">○ 連線中…</p>
@@ -43,6 +45,20 @@
         </p>
         <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
         <p class="crowd-status"><span aria-hidden="true">●</span> <span class="crowd-label"><%= venue.label %></span></p>
+        <p class="venue-waitlist">候補 <span class="waitlist-count"><%= venue.waitlist_count %></span> 人</p>
+        <% if (student) { const mine = waitlist.find(entry => entry.venue_id === venue.venue_id); %>
+          <div class="waitlist-mine" <%= mine ? '' : 'hidden' %>>
+            <p>你排第 <strong class="waitlist-position"><%= mine ? mine.position : '' %></strong> 位</p>
+            <form method="post" action="/waitlist/cancel">
+              <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
+              <button type="submit" class="btn" aria-label="取消<%= venue.name %>的候補">取消候補</button>
+            </form>
+          </div>
+          <form class="waitlist-join" method="post" action="/waitlist" <%= !mine && venue.canJoinWaitlist ? '' : 'hidden' %>>
+            <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
+            <button type="submit" class="btn" aria-label="加入<%= venue.name %>的候補">加入候補</button>
+          </form>
+        <% } %>
       </article>
     <% } %>
   </div>
