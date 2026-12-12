@@ -156,13 +156,13 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 ## S21 / FP-67 驗收測試紀錄 (FP-69) — 2026-12-12
 
-在 Draft PR #23（`codex/FP-67-staff-workflow` commit `828fc4e`）本機獨立執行：`npm test` 51/51 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。
+在 PR #23（`codex/FP-67-staff-workflow` commit `2f2e51a`）本機獨立執行：`npm test` 74/74 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。
 
 | Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S21-01 | S21 / FP-67 (FP-69) | 執行種子資料後檢視 `/staff/peak-hours` 尖峰摘要前三時段、四週日期區間與 `0` / `—` 圖例 | 熱圖上方顯示前三尖峰時段與四週起訖日期及圖例，與表格數字一致 | 頁面顯示尖峰前三時段摘要、四週資料區間與數值圖例；`test/peak-hours.test.js` 全數通過 | Pass | 彭權毅 / 2026-12-12 | [尖峰摘要與圖例](evidence/s21/s21-01-peak-summary.jpg) |
 | S21-03 | S21 / FP-67 (FP-69) | 375px 手機寬度檢視 `/staff/peak-hours` 捲動與固定欄 | 整頁無水平溢出，熱圖內可捲動並固定星期欄名與時段欄 | 375px 無整頁水平溢出，熱圖可獨立捲動且表頭/時段欄清晰可見 | Pass | 彭權毅 / 2026-12-12 | [375px 固定欄熱圖](evidence/s21/s21-03-mobile-sticky.jpg) |
-| S21-05 | S21 / FP-67 (FP-69) | 在 `/staff` 檢視學號搜尋欄、場地篩選與多位學生跨場地進出場流程 | 支援示範學號搜尋 check-in，並依場地篩選在場名單 check-out | 櫃台頁提供學號搜尋與場地篩選功能，多位學生進場與在場名單顯示正確；`npm test` 51/51 通過 | Pass | 彭權毅 / 2026-12-12 | [櫃台搜尋與場地篩選](evidence/s21/s21-05-staff-workflow.jpg) |
+| S21-05 | S21 / FP-67 (FP-69) | 在 `/staff/check`（進出場登記）輸入學號 `00000004` 篩選學生後為 `student04` 辦理重訓室進場、`student02` 辦理羽球場進場，再於「目前場內」依場地篩選「重訓室」 | 輸入 `00000004` 篩選出 `示範學生 04（student04 · 00000004）`；「目前場內」依重訓室篩選後僅顯示重訓室的 `student04` | `/staff/check` 學號搜尋精準篩選出 `student04`；兩位學生分別進場後，選擇「重訓室」篩選僅顯示重訓室的 `student04`（羽球場的 `student02` 已隱藏） | Pass | 彭權毅 / 2026-12-12 | [學號搜尋篩選](evidence/s21/s21-05-student-search.jpg)、[場地篩選目前場內](evidence/s21/s21-05-venue-filter.jpg) |
 
 ## 重測紀錄 (Retests)
 
