@@ -92,6 +92,16 @@
   min-width: 0;
 }
 .venue-card h2 { font-size: 20px; font-weight: 700; margin: 0; }
+.venue-heading { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.venue-heading h2 { margin: 0; }
+.venue-sport-icon {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+  border-radius: 10px;
+}
 .venue-admission { margin: 6px 0 0; font-size: 13px; color: #374151; }
 .venue-changed { margin: 4px 0 0; font-size: 12px; color: #4b5563; }
 .venue-count { margin: 12px 0; }

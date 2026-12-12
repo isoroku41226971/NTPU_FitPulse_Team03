@@ -59,7 +59,10 @@
     <% for (const venue of venues) { %>
       <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <div class="venue-card-body">
-          <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+          <div class="venue-heading">
+            <img class="venue-sport-icon" src="/images/venues/venue-<%= venue.venue_id %>.png" alt="" width="44" height="44" decoding="async">
+            <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
+          </div>
           <p class="venue-admission"><%= venue.admission %></p>
           <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
           <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
