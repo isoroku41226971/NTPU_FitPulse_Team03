@@ -88,6 +88,14 @@ refused when the venue is full (the student should join the waitlist) or when th
 already inside a venue. Each check-in inserts a `visits` row and adds 1 to
 `venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
 
+## Daily check-in limit (S9)
+
+Each student can be checked in at most 3 times per day, across all venues (`DAILY_CHECK_IN_LIMIT`
+in `src/visits.js`). `checkIn()` counts the student's visits whose `checked_in_at` is today
+(server local date) inside the check-in transaction; a 4th attempt returns `daily-limit` and the
+front desk shows the reason. Checking out does not give a check-in back; the count starts again
+the next day. Run `node --test test/daily-limit.test.js` for these rules.
+
 ## Staff check-out (S4 / FP-7, FP-21)
 
 On `/staff`, press Check-out beside the student's current visit. The staff-only
