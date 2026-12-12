@@ -284,13 +284,25 @@ test('FP-97: PC/SC reader SSE endpoint restricts access and streams card events 
     } finally {
       studentStream.close();
     }
+  } finally {
+    kioskStream.close();
+  }
+
+  // Simulating full page reload (0 clients for ~50ms): grace period preserves card_inserted with initial: true
+  await new Promise(resolve => setTimeout(resolve, 50));
+  const reloadedStream = await openReaderStream(kioskCookie);
+  try {
+    const preserved = await reloadedStream.next();
+    assert.equal(preserved.event, 'card_inserted');
+    assert.equal(preserved.cardUid, 'NHI123456ABCDEF');
+    assert.equal(preserved.initial, true);
 
     processReaderEvent({ event: 'card_removed', reader: 'CASTLES EZ100PU 0' });
-    const removedMsg = await kioskStream.next();
+    const removedMsg = await reloadedStream.next();
     assert.equal(removedMsg.event, 'card_removed');
     assert.equal(removedMsg.initial, false);
   } finally {
-    kioskStream.close();
+    reloadedStream.close();
   }
 });
 
@@ -306,7 +318,7 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
     assert.equal((await request(route, student1Cookie, { venue_id: 1, card_uid: 'X', identifier: 'student01', password: STUDENT_PASSWORD })).status, 403);
   }
 
-  // Kiosk page renders distinct Check-in and Check-out zones
+  // Kiosk page renders distinct Check-in, Check-out, and Bind zones, showing ONLY the selected zone
   const pageHtml = await (await request('/kiosk', kioskCookie)).text();
   assert.match(pageHtml, /id="kiosk-checkin-zone"/);
   assert.match(pageHtml, /Check-in 進場區/);
@@ -316,6 +328,20 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   assert.match(pageHtml, /Check-out 離場區/);
   assert.match(pageHtml, /action="\/kiosk\/check-out\/card"/);
   assert.match(pageHtml, /action="\/kiosk\/check-out\/account"/);
+
+  assert.match(pageHtml, /<section id="kiosk-checkin-zone"[^>]+aria-labelledby="kiosk-checkin-heading"\s*>/);
+  assert.match(pageHtml, /<section id="kiosk-checkout-zone"[^>]+hidden\s*>/);
+  assert.match(pageHtml, /<section id="kiosk-bind-zone"[^>]+hidden\s*>/);
+
+  const checkoutHtml = await (await request('/kiosk?zone=checkout', kioskCookie)).text();
+  assert.match(checkoutHtml, /<section id="kiosk-checkin-zone"[^>]+hidden\s*>/);
+  assert.match(checkoutHtml, /<section id="kiosk-checkout-zone"[^>]+aria-labelledby="kiosk-checkout-heading"\s*>/);
+  assert.match(checkoutHtml, /<section id="kiosk-bind-zone"[^>]+hidden\s*>/);
+
+  const bindHtml = await (await request('/kiosk?zone=bind', kioskCookie)).text();
+  assert.match(bindHtml, /<section id="kiosk-checkin-zone"[^>]+hidden\s*>/);
+  assert.match(bindHtml, /<section id="kiosk-checkout-zone"[^>]+hidden\s*>/);
+  assert.match(bindHtml, /<section id="kiosk-bind-zone"[^>]+aria-labelledby="kiosk-bind-heading"\s*>/);
 
   // Bind card for student01
   assert.equal((await request('/card/bind', student1Cookie, { card_uid: 'ZONE0001' })).status, 303);

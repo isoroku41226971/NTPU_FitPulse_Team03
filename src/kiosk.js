@@ -44,7 +44,7 @@ function performKioskCheckIn(student, venueId) {
     if (open.venue_id === venueId) {
       return {
         status: 409,
-        error: `${student.display_name}（${student.username}）目前已在${open.venue_name}內，請改用右方「Check-out 離場區」辦理離場。`,
+        error: `${student.display_name}（${student.username}）目前已在${open.venue_name}內，請切換至「Check-out 離場區」辦理離場。`,
       };
     }
     return {

@@ -35,12 +35,14 @@
   function setActiveZone(zone, { focus = false } = {}) {
     root.dataset.activeZone = zone;
     for (const section of zones) {
-      section.classList.toggle('is-active-zone', section.dataset.kioskZone === zone);
+      const active = section.dataset.kioskZone === zone;
+      section.hidden = !active;
+      section.classList.toggle('is-active-zone', active);
     }
     for (const btn of targetButtons) {
       const active = btn.dataset.kioskTarget === zone;
       btn.classList.toggle('is-active', active);
-      btn.setAttribute('aria-pressed', String(active));
+      btn.setAttribute('aria-selected', String(active));
     }
     updateVenueLinks();
     if (focus) focusZoneInput(zone);
@@ -72,18 +74,12 @@
   for (const btn of targetButtons) {
     btn.addEventListener('click', () => {
       const target = btn.dataset.kioskTarget;
-      if (target === 'checkin' || target === 'checkout') {
-        setZoneMode(target, 'card', { focus: true });
+      if (target === 'checkin') {
+        setZoneMode('checkin', root.dataset.checkinMode || 'card', { focus: true });
+      } else if (target === 'checkout') {
+        setZoneMode('checkout', root.dataset.checkoutMode || 'card', { focus: true });
       } else {
         setActiveZone('bind', { focus: true });
-      }
-    });
-  }
-
-  for (const section of zones) {
-    section.addEventListener('focusin', () => {
-      if (section.dataset.kioskZone) {
-        setActiveZone(section.dataset.kioskZone, { focus: false });
       }
     });
   }

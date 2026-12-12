@@ -5,9 +5,17 @@ const path = require('path');
 const { spawn } = require('child_process');
 const express = require('express');
 
+const STOP_GRACE_MS = 10_000;
 const clients = new Set();
 let watcher = null;
+let stopTimer = null;
 let currentState = { event: 'idle' };
+
+function clearStopTimer() {
+  if (!stopTimer) return;
+  clearTimeout(stopTimer);
+  stopTimer = null;
+}
 
 function sendSse(res, payload) {
   res.write(`data: ${JSON.stringify(payload)}\n\n`);
@@ -34,6 +42,7 @@ function canSpawnWatcher() {
 }
 
 function ensureWatcher() {
+  clearStopTimer();
   if (watcher || clients.size === 0 || !canSpawnWatcher()) return;
   const scriptPath = path.join(__dirname, '..', 'scripts', 'pcsc-watch.ps1');
   const child = spawn(
@@ -65,6 +74,7 @@ function ensureWatcher() {
 }
 
 function stopWatcher() {
+  clearStopTimer();
   if (!watcher) return;
   try {
     watcher.kill();
@@ -83,6 +93,7 @@ cardReaderRouter.get('/events', (req, res) => {
   if (!req.user) return res.sendStatus(401);
   if (!['kiosk', 'student'].includes(req.user.role)) return res.sendStatus(403);
 
+  clearStopTimer();
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
     'Cache-Control': 'no-cache',
@@ -96,7 +107,13 @@ cardReaderRouter.get('/events', (req, res) => {
 
   req.on('close', () => {
     clients.delete(res);
-    if (clients.size === 0) stopWatcher();
+    if (clients.size === 0 && !stopTimer) {
+      stopTimer = setTimeout(() => {
+        stopTimer = null;
+        if (clients.size === 0) stopWatcher();
+      }, STOP_GRACE_MS);
+      if (typeof stopTimer.unref === 'function') stopTimer.unref();
+    }
   });
 });
 

@@ -4,6 +4,29 @@
   const statusEl = document.getElementById('reader-status');
   if (!statusEl || !('EventSource' in window)) return;
 
+  const STORAGE_KEY = 'fitpulse_kiosk_last_tap';
+  const SAME_CARD_COOLDOWN_MS = 4000;
+  const NEXT_CARD_COOLDOWN_MS = 2500;
+
+  function readLastTap() {
+    try {
+      const raw = window.sessionStorage?.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed.at === 'number' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function writeLastTap(cardUid) {
+    try {
+      window.sessionStorage?.setItem(STORAGE_KEY, JSON.stringify({ cardUid, at: Date.now() }));
+    } catch {
+      // Ignore storage quota or privacy-mode errors.
+    }
+  }
+
   const role = statusEl.dataset.readerRole;
   const source = new EventSource('/card-reader/events');
 
@@ -75,7 +98,17 @@
             setStatus('card_inserted', `💳 卡片仍在讀卡機內（${data.cardUid}）— 請拔出卡片後再插卡辦理下一筆。`);
             return;
           }
+          const last = readLastTap();
+          if (last && Date.now() - last.at < SAME_CARD_COOLDOWN_MS && last.cardUid === data.cardUid) {
+            setStatus('card_inserted', `⏳ 剛完成讀卡（${data.cardUid}），請拔出卡片稍候再刷。`);
+            return;
+          }
+          if (last && Date.now() - last.at < NEXT_CARD_COOLDOWN_MS) {
+            setStatus('card_inserted', '⏳ 請稍候片刻再感應下一張卡，讓上一筆結果保持顯示。');
+            return;
+          }
           if (cardInput && cardInput.form) {
+            writeLastTap(data.cardUid);
             cardInput.value = data.cardUid;
             setStatus('card_inserted', `💳 偵測到晶片卡（${data.cardUid}），正在自動辦理 ${zoneLabel}…`);
             if (typeof cardInput.form.requestSubmit === 'function') {
