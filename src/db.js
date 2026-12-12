@@ -174,15 +174,25 @@ db.exec(`
 
 // Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.
 // status: 'waiting' (in the queue), 'held' (S8: the freed place is held for this
-// student until held_until), 'done' (checked in), 'cancelled' (left the queue),
-// 'expired' (S8: did not come in time). The queue order is entry_id.
+// student until held_until, epoch ms), 'done' (checked in), 'cancelled' (left the
+// queue), 'expired' (S8: did not come in time), 'skipped' (S8: reached the daily
+// check-in limit, so cannot come today). The queue order is entry_id.
+// A database made before S8 has no 'skipped' in its CHECK; SQLite cannot change a
+// CHECK in place, so that table is rebuilt once with the same rows.
+const oldWaitlist = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist_entries'").get();
+if (oldWaitlist && !oldWaitlist.sql.includes("'skipped'")) {
+  db.transaction(() => {
+    db.exec('DROP INDEX IF EXISTS waitlist_one_active_per_venue; DROP INDEX IF EXISTS waitlist_queue;');
+    db.exec('ALTER TABLE waitlist_entries RENAME TO waitlist_entries_before_s8');
+  })();
+}
 db.exec(`
   CREATE TABLE IF NOT EXISTS waitlist_entries (
     entry_id   INTEGER PRIMARY KEY AUTOINCREMENT,
     venue_id   INTEGER NOT NULL REFERENCES venues(venue_id),
     user_id    INTEGER NOT NULL REFERENCES users(user_id),
     status     TEXT    NOT NULL DEFAULT 'waiting'
-      CHECK (status IN ('waiting', 'held', 'done', 'cancelled', 'expired')),
+      CHECK (status IN ('waiting', 'held', 'done', 'cancelled', 'expired', 'skipped')),
     joined_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
     held_until INTEGER,
     ended_at   TEXT
@@ -192,5 +202,12 @@ db.exec(`
     ON waitlist_entries (venue_id, user_id) WHERE status IN ('waiting', 'held');
   CREATE INDEX IF NOT EXISTS waitlist_queue ON waitlist_entries (venue_id, status, entry_id);
 `);
+if (oldWaitlist && !oldWaitlist.sql.includes("'skipped'")) {
+  db.transaction(() => {
+    db.exec(`INSERT INTO waitlist_entries (entry_id, venue_id, user_id, status, joined_at, held_until, ended_at)
+      SELECT entry_id, venue_id, user_id, status, joined_at, held_until, ended_at FROM waitlist_entries_before_s8;
+      DROP TABLE waitlist_entries_before_s8;`);
+  })();
+}
 
 module.exports = { db, DB_PATH };
