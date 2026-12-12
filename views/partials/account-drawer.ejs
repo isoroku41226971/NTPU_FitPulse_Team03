@@ -1,0 +1,19 @@
+<% const links = {
+     student: [['/reports', '回報場地問題'], ['/card', '綁定學生證']],
+     staff: [['/staff', '櫃台專區'], ['/staff/reports', '場地問題回報'], ['/staff/bulletins', '首頁跑馬燈'], ['/staff/daily-usage', '場地使用日報']],
+     kiosk: [['/kiosk', '學生登記站']],
+   }[role]; %>
+<dialog id="account-drawer" aria-labelledby="account-drawer-title">
+  <div class="account-drawer-heading">
+    <h2 id="account-drawer-title"><%= menuTitle %></h2>
+    <form method="dialog"><button type="submit" autofocus>關閉</button></form>
+  </div>
+  <nav aria-label="<%= menuTitle %>功能">
+    <ul>
+      <% for (const [href, label] of links) { %>
+        <li><a href="<%= href %>"><%= label %></a></li>
+      <% } %>
+    </ul>
+  </nav>
+</dialog>
+<script src="/js/account-drawer.js" defer></script>

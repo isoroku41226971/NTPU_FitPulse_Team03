@@ -1,6 +1,6 @@
 (function () {
-  const trigger = document.getElementById('student-drawer-trigger');
-  const drawer = document.getElementById('student-drawer');
+  const trigger = document.getElementById('account-drawer-trigger');
+  const drawer = document.getElementById('account-drawer');
 
   trigger.addEventListener('click', () => {
     drawer.showModal();

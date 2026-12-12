@@ -109,10 +109,10 @@ a:hover { color: var(--brand); }
 /* ---------- Header / footer ---------- */
 
 .site-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: "navigation brand account";
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px 16px;
   padding: 10px 24px;
   background: var(--brand);
@@ -120,7 +120,8 @@ a:hover { color: var(--brand); }
 }
 
 .site-header .brand,
-.site-header nav a,
+.site-header-nav a,
+.site-header-account a,
 .nav-logout button {
   display: inline-block;
   color: #fff;
@@ -128,16 +129,19 @@ a:hover { color: var(--brand); }
   border-radius: 6px;
   transition: transform .2s ease, background-color .2s ease;
 }
-.site-header .brand { font-size: 18px; font-weight: 700; padding: 4px 8px; margin: -4px -8px; }
-.site-header nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.site-header nav a { padding: 4px 10px; font-weight: 500; }
+.site-header .brand { grid-area: brand; justify-self: center; font-size: 18px; font-weight: 700; padding: 4px 8px; white-space: nowrap; }
+.site-header-nav, .site-header-account { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.site-header-nav { grid-area: navigation; justify-content: flex-start; }
+.site-header-account { grid-area: account; justify-content: flex-end; }
+.site-header-nav a, .site-header-account a { padding: 4px 10px; font-weight: 500; }
 .site-header .brand:hover,
-.site-header nav a:hover,
+.site-header-nav a:hover,
+.site-header-account a:hover,
 .nav-logout button:hover { transform: scale(1.05); background: rgba(255, 255, 255, .16); color: #fff; }
 .site-header :focus-visible { outline-color: #fff; }
 
-.nav-user { padding: 4px 6px 4px 12px; opacity: .85; border-left: 1px solid rgba(255, 255, 255, .45); margin-left: 4px; }
-#student-drawer-trigger {
+.nav-user { opacity: .9; }
+#account-drawer-trigger {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -151,7 +155,7 @@ a:hover { color: var(--brand); }
   cursor: pointer;
 }
 
-#student-drawer {
+#account-drawer {
   position: fixed;
   inset: 0 auto 0 0;
   width: min(20rem, calc(100% - 2.5rem));
@@ -166,16 +170,16 @@ a:hover { color: var(--brand); }
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-body:has(#student-drawer[open]) { overflow: hidden; }
-#student-drawer::backdrop { background: rgba(17, 24, 39, .45); }
+body:has(#account-drawer[open]) { overflow: hidden; }
+#account-drawer::backdrop { background: rgba(17, 24, 39, .45); }
 @media (prefers-reduced-motion: no-preference) {
-  #student-drawer[open] { animation: student-drawer-enter 200ms ease-out; }
+  #account-drawer[open] { animation: account-drawer-enter 200ms ease-out; }
 }
-@keyframes student-drawer-enter { from { transform: translateX(-100%); } }
+@keyframes account-drawer-enter { from { transform: translateX(-100%); } }
 
-.student-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.student-drawer-heading h2 { margin: 0; font-size: 18px; font-weight: 700; }
-.student-drawer-heading button {
+.account-drawer-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.account-drawer-heading h2 { margin: 0; font-size: 18px; font-weight: 700; }
+.account-drawer-heading button {
   min-height: 36px;
   padding: 4px 10px;
   border: 1px solid var(--grey-rule);
@@ -185,8 +189,8 @@ body:has(#student-drawer[open]) { overflow: hidden; }
   font: inherit;
   cursor: pointer;
 }
-#student-drawer ul { display: grid; gap: 4px; margin: 16px 0 0; padding: 0; list-style: none; }
-#student-drawer a {
+#account-drawer ul { display: grid; gap: 4px; margin: 16px 0 0; padding: 0; list-style: none; }
+#account-drawer a {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -196,8 +200,8 @@ body:has(#student-drawer[open]) { overflow: hidden; }
   color: var(--text);
   text-decoration: none;
 }
-#student-drawer a:hover, #student-drawer a[aria-current="page"] { background: var(--brand-tint); }
-#student-drawer a[aria-current="page"] { border-inline-start-color: var(--brand-deep); font-weight: 700; }
+#account-drawer a:hover, #account-drawer a[aria-current="page"] { background: var(--brand-tint); }
+#account-drawer a[aria-current="page"] { border-inline-start-color: var(--brand-deep); font-weight: 700; }
 
 .nav-logout { margin: 0; }
 .nav-logout button {
@@ -482,7 +486,15 @@ body:has(#student-drawer[open]) { overflow: hidden; }
 /* ---------- Small screens ---------- */
 
 @media (max-width: 600px) {
-  .site-header { padding: 10px 16px; }
+  .site-header {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "brand brand" "navigation account";
+    gap: 4px 8px;
+    padding: 8px 12px;
+  }
+  .site-header-nav, .site-header-account { gap: 4px; }
+  .site-header-nav a, .site-header-account a, .nav-logout button { padding-inline: 6px; }
+  #account-drawer-trigger { padding-inline: 8px; white-space: nowrap; }
   .report-form, .report-search, .report-summary, .staff-actions { padding: 16px; }
   .search-actions { padding-top: 0; }
   /* Keep columns readable; the table scrolls inside its frame, not the page */
@@ -686,9 +698,9 @@ body:has(#student-drawer[open]) { overflow: hidden; }
 
 /* Every transition above is switched off here — extend this list when adding motion */
 @media (prefers-reduced-motion: reduce) {
-  .site-header .brand, .site-header nav a, .nav-logout button, .btn,
+  .site-header .brand, .site-header-nav a, .site-header-account a, .nav-logout button, .btn,
   .field input, .field select, .field textarea, .report-table tbody tr,
   .home-card, .home-card-icon { transition: none; }
-  .btn:hover, .site-header .brand:hover, .site-header nav a:hover,
+  .btn:hover, .site-header .brand:hover, .site-header-nav a:hover, .site-header-account a:hover,
   .nav-logout button:hover, .home-card:hover, .home-card:hover .home-card-icon { transform: none; }
 }

@@ -94,18 +94,24 @@ test('FP-97: kiosk role isolation and student card binding permissions work clea
   assert.equal((await request('/staff/check-out', student1Cookie, { visit_id: 1 })).status, 403);
 });
 
-test('the student drawer contains the two student links and stays out of other roles', async () => {
-  const student = await (await request('/', student1Cookie)).text();
-  const header = student.match(/<header class="site-header">([\s\S]*?)<\/header>/)[1];
-  assert.match(header, /aria-controls="student-drawer" aria-expanded="false"/);
-  assert.match(header, /href="\/">首頁/);
-  assert.doesNotMatch(header, /href="\/(reports|card)"/);
-  const drawer = student.match(/<dialog id="student-drawer"[^>]*>([\s\S]*?)<\/dialog>/)[1];
-  assert.match(drawer, /href="\/reports">回報場地問題/);
-  assert.match(drawer, /href="\/card">綁定學生證/);
-  for (const cookie of [null, staffCookie, kioskCookie]) {
-    assert.doesNotMatch(await (await request('/', cookie)).text(), /student-drawer/);
+test('all three signed-in roles share the header layout and get only their own drawer links', async () => {
+  const cases = [
+    [student1Cookie, '/card', '學生選單', ['/reports', '/card']],
+    [staffCookie, '/staff', '櫃台選單', ['/staff', '/staff/reports', '/staff/bulletins', '/staff/daily-usage']],
+    [kioskCookie, '/kiosk', '登記站選單', ['/kiosk']],
+  ];
+  for (const [cookie, path, title, links] of cases) {
+    const response = await request(path, cookie);
+    assert.equal(response.status, 200);
+    const html = await response.text();
+    const header = html.match(/<header class="site-header">([\s\S]*?)<\/header>/)[1];
+    assert.match(header, /site-header-nav[\s\S]*account-drawer-trigger[\s\S]*href="\/">首頁[\s\S]*class="brand" href="\/">NTPU FitPulse[\s\S]*site-header-account[\s\S]*登出/);
+    assert.match(header, /aria-controls="account-drawer" aria-expanded="false"/);
+    assert.match(header, new RegExp(title));
+    const drawer = html.match(/<dialog id="account-drawer"[^>]*>([\s\S]*?)<\/dialog>/)[1];
+    assert.deepEqual([...drawer.matchAll(/<a href="([^"]+)"/g)].map(match => match[1]), links);
   }
+  assert.doesNotMatch(await (await request('/')).text(), /account-drawer/);
 });
 
 test('FP-97: students can bind, reject duplicates, replace, and unbind their cards on /card', async () => {
