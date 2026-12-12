@@ -1,5 +1,5 @@
 const { db } = require('./db');
-const { displayTaipeiMinute } = require('./taipei-time');
+const { displayTaipeiMinute, taipeiMinute } = require('./taipei-time');
 const { refreshHolds } = require('./holds');
 
 function seedVenues() {
@@ -39,7 +39,21 @@ const setTemporaryCapacityTransaction = db.transaction((id, limit) => {
 });
 const setTemporaryCapacity = (id, limit) => setTemporaryCapacityTransaction.immediate(id, limit);
 
-function listVenues() {
+// Expected reopening (S23): a paused venue covered by a scheduled closure
+// bulletin reopens when that closure ends. Same Taipei day shows only the time.
+function reopenLabel(reopenAt, now) {
+  const target = taipeiMinute(reopenAt);
+  const sameDay = target.slice(0, 10) === taipeiMinute(now).slice(0, 10);
+  const when = sameDay ? target.slice(11) : `${target.slice(5, 7)}/${target.slice(8, 10)} ${target.slice(11)}`;
+  return `預計 ${when} 恢復開放`;
+}
+
+function listVenues(now = Date.now()) {
+  const reopenings = new Map(db.prepare(`
+    SELECT venue_id, MAX(ends_at) AS reopen_at FROM dashboard_bulletins
+    WHERE kind = 'closure' AND withdrawn_at IS NULL AND starts_at <= ? AND ends_at > ?
+    GROUP BY venue_id
+  `).all(now, now).map(row => [row.venue_id, row.reopen_at]));
   return db.prepare(`
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
@@ -52,7 +66,7 @@ function listVenues() {
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
     ORDER BY v.venue_id
-  `).all(Date.now()).map(venue => {
+  `).all(now).map(venue => {
     // Held places (FP-53) are not free: only the waitlisted student can use them, so
     // they count as taken for the colour, the label and admission.
     const taken = venue.current_count + venue.held_count;
@@ -70,7 +84,9 @@ function listVenues() {
       ? (venue.current_count >= venue.capacity ? '已達容量上限' : '名額保留給候補')
       : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
     const changedAt = venue.availability_changed_at;
+    const reopenAt = venue.availability !== '開放中' ? reopenings.get(venue.venue_id) ?? null : null;
     return { ...venue, canEnter, canJoinWaitlist, admission, held_label, crowd, label,
+      reopen_at: reopenAt, reopen_label: reopenAt === null ? null : reopenLabel(reopenAt, now),
       availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };
   });
 }

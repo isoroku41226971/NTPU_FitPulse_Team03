@@ -108,6 +108,13 @@ function setupDashboardVm() {
   const waitlistCountEl = createElement();
   // Held places (FP-53) are shown on every card too.
   const heldEl = createElement();
+  // Expected reopening and favourite pinning (FP-78) are on every card too.
+  const reopenEl = createElement();
+  const favoriteEl = createElement({ children: { span: createElement() } });
+  const nameEl = createElement();
+  nameEl.textContent = '重訓室';
+  const venueGrid = createElement({ classes: ['venue-grid'] });
+  venueGrid.appendChild = () => {};
   const card1 = createElement({
     classes: ['venue-card', 'crowd-green'],
     dataset: { venueId: '1', canEnter: 'true' },
@@ -120,6 +127,9 @@ function setupDashboardVm() {
       '.venue-announcement': announcementEl,
       '.waitlist-count': waitlistCountEl,
       '.venue-held': heldEl,
+      '.venue-reopen': reopenEl,
+      '.venue-favorite': favoriteEl,
+      h2: nameEl,
     },
   });
 
@@ -178,6 +188,7 @@ function setupDashboardVm() {
       getElementById: id => byId.get(id) || null,
       querySelector: selector => {
         if (selector === '.venue-dashboard') return dashboard;
+        if (selector === '.venue-grid') return venueGrid;
         if (selector === '.venue-card[data-venue-id="1"]') return card1;
         return null;
       },
