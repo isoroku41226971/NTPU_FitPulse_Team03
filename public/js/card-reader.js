@@ -53,25 +53,31 @@
       }
 
       if (role === 'kiosk') {
-        const activePanel = document.querySelector('[data-kiosk-panel]:not([hidden])');
-        const activeMode = activePanel ? activePanel.dataset.kioskPanel : 'card';
+        const kioskRoot = document.querySelector('[data-kiosk-root]');
+        const activeZone = kioskRoot ? (kioskRoot.dataset.activeZone || 'checkin') : 'checkin';
 
-        if (activeMode === 'bind') {
+        if (activeZone === 'bind') {
           const bindInput = document.getElementById('kiosk-bind-card-uid');
           if (bindInput) bindInput.value = data.cardUid;
           setStatus('card_inserted', `💳 已讀取卡片（${data.cardUid}），填妥學生帳密後按「驗證並綁定卡片」。`);
           return;
         }
 
-        if (activeMode === 'card') {
-          const cardInput = document.getElementById('kiosk-card-uid');
+        const zoneMode = activeZone === 'checkout'
+          ? (kioskRoot?.dataset.checkoutMode || 'card')
+          : (kioskRoot?.dataset.checkinMode || 'card');
+        const zoneLabel = activeZone === 'checkout' ? 'Check-out 離場' : 'Check-in 進場';
+
+        if (zoneMode === 'card') {
+          const cardInputId = activeZone === 'checkout' ? 'kiosk-checkout-card-uid' : 'kiosk-checkin-card-uid';
+          const cardInput = document.getElementById(cardInputId);
           if (data.initial) {
             setStatus('card_inserted', `💳 卡片仍在讀卡機內（${data.cardUid}）— 請拔出卡片後再插卡辦理下一筆。`);
             return;
           }
           if (cardInput && cardInput.form) {
             cardInput.value = data.cardUid;
-            setStatus('card_inserted', `💳 偵測到晶片卡（${data.cardUid}），正在自動辦理登記…`);
+            setStatus('card_inserted', `💳 偵測到晶片卡（${data.cardUid}），正在自動辦理 ${zoneLabel}…`);
             if (typeof cardInput.form.requestSubmit === 'function') {
               cardInput.form.requestSubmit();
             } else {
@@ -81,7 +87,7 @@
           }
         }
 
-        setStatus('card_inserted', `💳 已偵測到晶片卡（${data.cardUid}），請切換至「刷卡模式」或拔卡重插。`);
+        setStatus('card_inserted', `💳 已偵測到晶片卡（${data.cardUid}），請切換至 ${zoneLabel}區「刷卡模式」或拔卡重插。`);
       }
     }
   };
