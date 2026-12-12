@@ -2,7 +2,7 @@
 // check (FP-15) in front of this router, so every route here needs a staff login.
 // Includes staff check-out (FP-21).
 const express = require('express');
-const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity, closeAllOpenVenues } = require('./venues');
+const { listVenues, availabilityOptions, closedAvailabilityOptions, setAvailability, setTemporaryCapacity, setVenueStatus, closeAllOpenVenues } = require('./venues');
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
@@ -32,6 +32,7 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
     title: '櫃台專區',
     venues,
     availabilityOptions,
+    closedAvailabilityOptions,
     students: listStudents(),
     openVisits,
     clearanceVisits,
@@ -68,6 +69,49 @@ router.post('/closing/start', (req, res) => {
   closeAllOpenVenues();
   notifyVenuesChanged();
   res.redirect(303, '/staff?clearance=1#closing-clearance');
+});
+
+router.post('/venues/:id/status', (req, res) => {
+  const id = parseId(req.params.id);
+  if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
+    return renderDesk(res, { status: 404, error: '找不到這個場地' });
+  }
+  const mode = req.body?.mode;
+  if (!['open', 'closed', 'reduced'].includes(mode)) {
+    return renderDesk(res, { status: 400, error: '請選擇有效的場地狀態模式。' });
+  }
+  if (mode === 'open') {
+    setVenueStatus(id, { mode: 'open' });
+  } else if (mode === 'closed') {
+    const closedReason = req.body?.closed_availability;
+    if (!closedAvailabilityOptions.includes(closedReason)) {
+      return renderDesk(res, { status: 400, error: '請選擇有效的停止開放原因。' });
+    }
+    setVenueStatus(id, { mode: 'closed', closedReason });
+  } else {
+    const limit = parseId(req.body?.temporary_capacity);
+    const reasonRaw = typeof req.body?.temporary_capacity_reason === 'string'
+      ? req.body.temporary_capacity_reason.trim()
+      : '';
+    const untilRaw = typeof req.body?.temporary_capacity_until === 'string'
+      ? req.body.temporary_capacity_until.trim()
+      : '';
+    let until = null;
+    if (untilRaw) {
+      until = parseTaipeiMinute(untilRaw);
+      if (!until || until <= Date.now()) {
+        return renderDesk(res, { status: 400, error: '自動恢復時間須為未來的有效台灣時間。' });
+      }
+    }
+    if (reasonRaw.length > 120) {
+      return renderDesk(res, { status: 400, error: '降容原因不可超過 120 字。' });
+    }
+    if (!limit || !setVenueStatus(id, { mode: 'reduced', temporaryCapacity: limit, reason: reasonRaw, until })) {
+      return renderDesk(res, { status: 400, error: '維修縮減須輸入 1 到原容量之間的臨時人數上限。' });
+    }
+  }
+  notifyVenuesChanged();
+  res.redirect(303, '/staff#venue-status');
 });
 
 // Check a student in. Success redirects (303) so a refresh does not check in again.

@@ -150,3 +150,78 @@ test('FP-84: timed partial maintenance reduces capacity with reason and automati
   assert.equal(venueAfter.temporary_capacity_reason, null);
   assert.equal(venueAfter.temporary_capacity_label, null);
 });
+
+test('FP-84: unified /staff/venues/:id/status handles open, closed, and reduced modes mutually exclusively', async () => {
+  const path = '/staff/venues/2/status';
+  const untilMs = Date.now() + 90 * 60 * 1000;
+  const untilInput = taipeiMinute(untilMs);
+
+  // Authorization
+  assert.equal((await request(path, null, { mode: 'open' })).status, 302);
+  assert.equal((await request(path, student, { mode: 'open' })).status, 403);
+
+  // Validation
+  assert.equal((await request('/staff/venues/99/status', staff, { mode: 'open' })).status, 404);
+  assert.equal((await request(path, staff, { mode: 'unknown' })).status, 400);
+  assert.equal((await request(path, staff, { mode: 'closed', closed_availability: '開放中' })).status, 400);
+  assert.equal((await request(path, staff, { mode: 'reduced', temporary_capacity: '' })).status, 400);
+  assert.equal((await request(path, staff, { mode: 'reduced', temporary_capacity: 25 })).status, 400);
+  assert.equal((await request(path, staff, {
+    mode: 'reduced',
+    temporary_capacity: 10,
+    temporary_capacity_until: '2020-01-01T10:00',
+  })).status, 400);
+  assert.equal((await request(path, staff, {
+    mode: 'reduced',
+    temporary_capacity: 10,
+    temporary_capacity_reason: 'x'.repeat(121),
+  })).status, 400);
+
+  // 1. Switch to 維修縮減 -> sets temporary capacity while keeping availability 開放中
+  const resReduced = await request(path, staff, {
+    mode: 'reduced',
+    temporary_capacity: 10,
+    temporary_capacity_reason: '羽球場維修半場',
+    temporary_capacity_until: untilInput,
+  });
+  assert.equal(resReduced.status, 303);
+  assert.equal(resReduced.headers.get('location'), '/staff#venue-status');
+
+  let venue = listVenues().find(v => v.venue_id === 2);
+  assert.equal(venue.availability, '開放中');
+  assert.equal(venue.capacity, 10);
+  assert.equal(venue.temporary_capacity, 10);
+  assert.equal(venue.temporary_capacity_reason, '羽球場維修半場');
+  assert.ok(venue.temporary_capacity_until);
+
+  // 2. Switch to 停止開放 (課程使用中) -> blocks check-in AND clears temporary capacity
+  const resClosed = await request(path, staff, {
+    mode: 'closed',
+    closed_availability: '課程使用中',
+  });
+  assert.equal(resClosed.status, 303);
+
+  venue = listVenues().find(v => v.venue_id === 2);
+  assert.equal(venue.availability, '課程使用中');
+  assert.equal(venue.temporary_capacity, null);
+  assert.equal(venue.temporary_capacity_reason, null);
+  assert.equal(venue.temporary_capacity_until, null);
+  assert.equal(venue.capacity, 24);
+  assert.equal(checkIn('student01', 2).error, 'closed');
+
+  // 3. Switch back to 正常開放 -> restores 開放中 and original capacity
+  assert.equal((await request(path, staff, { mode: 'open' })).status, 303);
+  venue = listVenues().find(v => v.venue_id === 2);
+  assert.equal(venue.availability, '開放中');
+  assert.equal(venue.capacity, 24);
+  assert.equal(venue.temporary_capacity, null);
+
+  // Verify /staff renders unified #venue-status cards with 3 modes and no legacy #availability section
+  const staffHtml = await (await request('/staff', staff)).text();
+  assert.match(staffHtml, /id="venue-status"/);
+  assert.doesNotMatch(staffHtml, /id="availability"/);
+  assert.match(staffHtml, /正常開放/);
+  assert.match(staffHtml, /停止開放/);
+  assert.match(staffHtml, /維修縮減/);
+  assert.match(staffHtml, /\/js\/staff-venue-status\.js/);
+});

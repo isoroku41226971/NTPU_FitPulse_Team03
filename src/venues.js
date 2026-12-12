@@ -14,6 +14,7 @@ function seedVenues() {
 }
 
 const availabilityOptions = ['開放中', '課程使用中', '維護中'];
+const closedAvailabilityOptions = ['課程使用中', '維護中'];
 
 function expireTemporaryCapacities(now = Date.now()) {
   return db.prepare(`
@@ -53,6 +54,45 @@ function setTemporaryCapacity(id, limit, options = {}) {
         temporary_capacity_reason = ?
     WHERE venue_id = ? AND (? IS NULL OR ? <= capacity)
   `).run(limit, until, reason, id, limit, limit).changes;
+}
+
+function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
+  const now = Date.now();
+  if (mode === 'open') {
+    return db.prepare(`
+      UPDATE venues
+      SET availability_changed_at = CASE WHEN availability <> '開放中' THEN ? ELSE availability_changed_at END,
+          availability = '開放中',
+          temporary_capacity = NULL,
+          temporary_capacity_until = NULL,
+          temporary_capacity_reason = NULL
+      WHERE venue_id = ?
+    `).run(now, id).changes;
+  }
+  if (mode === 'closed') {
+    if (!closedAvailabilityOptions.includes(closedReason)) return 0;
+    return db.prepare(`
+      UPDATE venues
+      SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
+          availability = ?,
+          temporary_capacity = NULL,
+          temporary_capacity_until = NULL,
+          temporary_capacity_reason = NULL
+      WHERE venue_id = ?
+    `).run(closedReason, now, closedReason, id).changes;
+  }
+  if (mode === 'reduced') {
+    return db.prepare(`
+      UPDATE venues
+      SET availability_changed_at = CASE WHEN availability <> '開放中' THEN ? ELSE availability_changed_at END,
+          availability = '開放中',
+          temporary_capacity = ?,
+          temporary_capacity_until = ?,
+          temporary_capacity_reason = ?
+      WHERE venue_id = ? AND ? <= capacity
+    `).run(now, temporaryCapacity, until ?? null, reason || null, id, temporaryCapacity).changes;
+  }
+  return 0;
 }
 
 function listVenues(now = Date.now()) {
@@ -97,8 +137,10 @@ module.exports = {
   seedVenues,
   listVenues,
   availabilityOptions,
+  closedAvailabilityOptions,
   setAvailability,
   setTemporaryCapacity,
+  setVenueStatus,
   expireTemporaryCapacities,
   closeAllOpenVenues,
 };
