@@ -153,4 +153,25 @@ db.exec(`
     ON venue_setting_logs (venue_id, setting_type, changed_at DESC);
 `);
 
+// Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.
+// status: 'waiting' (in the queue), 'held' (S8: the freed place is held for this
+// student until held_until), 'done' (checked in), 'cancelled' (left the queue),
+// 'expired' (S8: did not come in time). The queue order is entry_id.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS waitlist_entries (
+    entry_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id   INTEGER NOT NULL REFERENCES venues(venue_id),
+    user_id    INTEGER NOT NULL REFERENCES users(user_id),
+    status     TEXT    NOT NULL DEFAULT 'waiting'
+      CHECK (status IN ('waiting', 'held', 'done', 'cancelled', 'expired')),
+    joined_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    held_until INTEGER,
+    ended_at   TEXT
+  );
+  -- A student can be in a venue's queue only once at a time (design rule, S7).
+  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_per_venue
+    ON waitlist_entries (venue_id, user_id) WHERE status IN ('waiting', 'held');
+  CREATE INDEX IF NOT EXISTS waitlist_queue ON waitlist_entries (venue_id, status, entry_id);
+`);
+
 module.exports = { db, DB_PATH };

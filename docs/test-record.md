@@ -110,6 +110,30 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 | S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
+## S7 / FP-10 驗收測試紀錄 (FP-52) — 2026-12-11
+
+在 PR #17（`feature/FP-51-waitlist-join` commit `86bc3b5`）本機獨立執行：`npm test` 61/61 全數通過（含 `test/waitlist.test.js` 13 項），並於 Google Chrome 實測 `S7-01`–`S7-06`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S7-01 | S7 / FP-10 (FP-52) | 場地仍有空位（排球場 0/12），學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「還有空位，請直接到櫃台 check-in」 | 顯示「排球場還有空位，請直接到櫃台 check-in，不需要候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [未滿拒絕候補](evidence/s7/s7-01-not-full.jpg) |
+| S7-02 | S7 / FP-10 (FP-52) | 場地已滿（排球場 12/12）但狀態為「維護中」，學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「暫停入場，不能加入候補」 | 顯示「排球場目前維護中，暫停入場，不能加入候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [維護中拒絕候補](evidence/s7/s7-02-closed.jpg) |
+| S7-03 | S7 / FP-10 (FP-52) | 排球場已滿（12/12）且「開放中」，`student01` 與 `student02` 依序點擊「加入候補」；檢視未登入看板 | 依序排第 1 位、第 2 位；所有人的首頁看板顯示「候補 2 人」 | `student01` 顯示「你排第 1 位」、`student02` 顯示「你排第 2 位」；未登入訪客首頁即時顯示「候補 2 人」 | Pass | 彭權毅 / 2026-12-11 | [學生2排第2位](evidence/s7/s7-03-student2-pos2.jpg)、[訪客看板候補2人](evidence/s7/s7-03-guest-count2.jpg) |
+| S7-04 | S7 / FP-10 (FP-52) | `student01` 再次對排球場送出 `POST /waitlist` | 被拒絕並顯示「已經在候補名單中」 | 顯示「你已經在排球場的候補名單中。」，候補人數維持 2 人 | Pass | 彭權毅 / 2026-12-11 | [重複候補拒絕](evidence/s7/s7-04-duplicate.jpg) |
+| S7-05 | S7 / FP-10 (FP-52) | `student01` 點擊「取消候補」，觀察 `student02` 開啟中的首頁（不重新整理） | `student02` 免重新整理即自動遞補為第 1 位 | `student02` 免重新整理即自動更新為「你排第 1 位」且顯示「候補 1 人」 | Pass | 彭權毅 / 2026-12-11 | [免重整遞補第1位](evidence/s7/s7-05-student2-live-pos1.jpg) |
+| S7-06 | S7 / FP-10 (FP-52) | `staff01` 與未登入訪客分別 `POST /waitlist` | 櫃台回傳 `403`；未登入導向 `/login`（302） | `staff01` 回傳 HTTP `403`；未登入訪客回傳 HTTP `302` 並導向 `/login` | Pass | 彭權毅 / 2026-12-11 | `test/waitlist.test.js` + Chrome/HTTP 實測 |
+
+## S9 每日 check-in 上限 (FP-56)
+
+測試案例由作者（梁文智）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員於 `feature/S9-daily-check-in-limit`（`a0aad98`，`npm test` 55/55 pass）實測後填寫。自動測試在 `test/daily-limit.test.js`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S9-01 | S9（AC1） | 1. 刪除 `data/` 後 `npm start`，用 `staff01` / `staff-demo` 登入並打開 `/staff`<br>2. 幫「示範學生 01」check-in 到重訓室，再按 Check-out；重複共 3 次（可換不同場地）<br>3. 第 4 次幫「示範學生 01」check-in | 前 3 次都成功；第 4 次被拒絕，顯示「示範學生 01 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」；「目前場內」沒有新增，首頁人數不變 | 依序於重訓室、羽球場、桌球室成功完成 3 次 check-in 與 check-out；第 4 次嘗試 check-in 到重訓室時回傳 HTTP 409 並顯示「示範學生 01 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」無新增，首頁四場地皆維持 0 人 | Pass | 游竣丞 / 2026-12-12 | [第 4 次遭拒截圖](evidence/s9/s9-01-fourth-rejected.png) |
+| S9-02 | S9（AC1） | 1. 接 S9-01，幫「示範學生 02」check-in 到重訓室 | 成功（上限是每位學生各自計算） | 成功，顯示「已為 示範學生 02（student02）check-in 到重訓室」，重訓室更新為 `1 / 30 人`、「目前場內（1 人）」新增示範學生 02 | Pass | 游竣丞 / 2026-12-12 | [其他學生正常入場截圖](evidence/s9/s9-02-other-student-ok.png) |
+| S9-03 | S9（AC3） | 1. 重新開始（刪除 `data/`）。幫「示範學生 03」check-in、check-out 兩次<br>2. 第 3 次 check-in 後按 Check-out<br>3. 再幫「示範學生 03」check-in | 第 3 步被拒絕並顯示已達每日上限 3 次（check-out 不會退回次數） | 全新空資料庫下「示範學生 03」於重訓室完成 3 次 check-in 與 check-out；第 4 次 check-in 到羽球場回傳 HTTP 409 並顯示「示範學生 03 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」 | Pass | 游竣丞 / 2026-12-12 | [check-out 不退回次數截圖](evidence/s9/s9-03-checkout-no-refund.png) |
+| S9-04 | S9（AC2） | 1. 接 S9-01，停止伺服器，執行<br>`node -e "const {db}=require('./src/db'); db.prepare(\"UPDATE visits SET checked_in_at = datetime(checked_in_at, '-1 day'), checked_out_at = datetime(checked_out_at, '-1 day')\").run()"`<br>把所有紀錄改成昨天，再 `npm start`<br>2. 幫「示範學生 01」check-in | 成功（隔天重新計算）；之後當天仍然最多 3 次 | 將所有 `visits` 紀錄改為前一天並重啟伺服器後，「示範學生 01」成功 check-in 到重訓室（顯示「已為 示範學生 01（student01）check-in 到重訓室」）；接續再完成 2 次 check-in／check-out 達 3 次後，第 4 次嘗試 check-in 再次回傳 HTTP 409 並顯示達每日上限 3 次 | Pass | 游竣丞 / 2026-12-12 | [隔天重置成功入場截圖](evidence/s9/s9-04-next-day-reset.png) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |

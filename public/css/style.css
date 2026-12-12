@@ -18,6 +18,10 @@
 .crowd-yellow { --crowd-color: #855d00; }
 .crowd-red { --crowd-color: #b3261e; }
 .crowd-status { color: var(--crowd-color); font-weight: 700; margin-bottom: 0; }
+/* Waitlist (FP-51) */
+.venue-waitlist { margin: 12px 0 0; color: #4b5563; }
+.waitlist-mine p { margin: 8px 0; font-weight: 700; }
+.waitlist-join, .waitlist-mine form { margin-top: 12px; }
 .venue-card meter { width: 100%; height: 14px; accent-color: var(--crowd-color); }
 .venue-card meter::-webkit-meter-optimum-value { background: var(--crowd-color); }
 .venue-card meter::-moz-meter-bar { background: var(--crowd-color); }
