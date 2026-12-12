@@ -10,12 +10,18 @@ const { staffReports, pendingReportCount } = require('./reports');
 const { parseTaipeiMinute, displayTaipeiMinute } = require('./taipei-time');
 const { router: dailyUsage } = require('./daily-usage');
 const { staffBulletins } = require('./bulletins');
+const { router: peakHours } = require('./peak-hours');
 const { router: venueLogsRouter, recordVenueSettingLog, listVenueSettingLogs } = require('./venue-logs');
 
 const router = express.Router();
+router.use((req, res, next) => {
+  res.locals.staffSection = req.path.split('/')[1] || 'home';
+  next();
+});
 router.use('/reports', staffReports);
 router.use('/daily-usage', dailyUsage);
 router.use('/bulletins', staffBulletins);
+router.use('/peak-hours', peakHours);
 router.use('/venue-logs', venueLogsRouter);
 
 // Turn a form value ("3") into a positive integer, or undefined if it is not one.

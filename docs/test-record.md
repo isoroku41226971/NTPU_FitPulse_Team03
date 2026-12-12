@@ -134,6 +134,18 @@ message and the dashboard remained 0. No console errors on the success tab.
 | S9-03 | S9（AC3） | 1. 重新開始（刪除 `data/`）。幫「示範學生 03」check-in、check-out 兩次<br>2. 第 3 次 check-in 後按 Check-out<br>3. 再幫「示範學生 03」check-in | 第 3 步被拒絕並顯示已達每日上限 3 次（check-out 不會退回次數） | 全新空資料庫下「示範學生 03」於重訓室完成 3 次 check-in 與 check-out；第 4 次 check-in 到羽球場回傳 HTTP 409 並顯示「示範學生 03 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」 | Pass | 游竣丞 / 2026-12-12 | [check-out 不退回次數截圖](evidence/s9/s9-03-checkout-no-refund.png) |
 | S9-04 | S9（AC2） | 1. 接 S9-01，停止伺服器，執行<br>`node -e "const {db}=require('./src/db'); db.prepare(\"UPDATE visits SET checked_in_at = datetime(checked_in_at, '-1 day'), checked_out_at = datetime(checked_out_at, '-1 day')\").run()"`<br>把所有紀錄改成昨天，再 `npm start`<br>2. 幫「示範學生 01」check-in | 成功（隔天重新計算）；之後當天仍然最多 3 次 | 將所有 `visits` 紀錄改為前一天並重啟伺服器後，「示範學生 01」成功 check-in 到重訓室（顯示「已為 示範學生 01（student01）check-in 到重訓室」）；接續再完成 2 次 check-in／check-out 達 3 次後，第 4 次嘗試 check-in 再次回傳 HTTP 409 並顯示達每日上限 3 次 | Pass | 游竣丞 / 2026-12-12 | [隔天重置成功入場截圖](evidence/s9/s9-04-next-day-reset.png) |
 
+## S10 / FP-13 驗收測試紀錄 (FP-58) — 2026-12-12
+
+在 PR #22（`codex/FP-57-peak-hours` commit `02b4f5c`）本機獨立執行：`npm test` 50/50 全數通過（含 `test/peak-hours.test.js` 2/2），並於 Google Chrome 實測 `S10-01`–`S10-05`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S10-01 | S10 / FP-13 (FP-58) | 空資料庫下以 staff 開啟 `/staff/peak-hours`；再分別以未登入與學生存取 `/staff/peak-hours` | Staff 看到「目前沒有這個場地的人潮歷史資料。」；未登入導向 `/login`（302）；學生回傳 403 | Staff 顯示「目前沒有這個場地的人潮歷史資料。」；未登入回傳 HTTP 302；學生回傳 HTTP 403 | Pass | 彭權毅 / 2026-12-12 | [空狀態畫面](evidence/s10/s10-01-empty-state.jpg) |
+| S10-02 | S10 / FP-13 (FP-58) | 執行 `node scripts/seed-peak-hours.js` 後重載 `/staff/peak-hours`，依序切換 4 個場地 | 4 個場地皆顯示「Demo data · 虛構示範資料」，週一至週日 × 00:00–23:00 共 168 格 | 種子寫入 11,614 筆四週虛構資料；4 個場地皆顯示「Demo data · 虛構示範資料」且各自包含完整 168 格 | Pass | 彭權毅 / 2026-12-12 | [重訓室尖峰人潮圖](evidence/s10/s10-02-seeded-weights.jpg) |
+| S10-03 | S10 / FP-13 (FP-58) | 執行 `node --test test/peak-hours.test.js` | 固定案例（週一 17:30–18:30 一人、下週一 18:00–19:00 一人）17:00 平均 0.25、18:00 平均 0.75、19:00 為 0，測試全數通過 | `test/peak-hours.test.js` 2/2 通過（`pass 2, fail 0`），完整 `npm test` 50/50 通過 | Pass | 彭權毅 / 2026-12-12 | `node --test test/peak-hours.test.js` |
+| S10-04 | S10 / FP-13 (FP-58) | 同日再次執行 `node scripts/seed-peak-hours.js`，比對圖表數值與即時場地人數/visits | 重複執行具冪等性（數值一致），不影響公開看板人數與真實 `visits` | 再次執行仍為 11,614 筆且圖表數值完全一致；`venues.current_count` 維持 `[0,0,0,0]`、`visits` 為 0 | Pass | 彭權毅 / 2026-12-12 | `scripts/seed-peak-hours.js` 重複執行實測 |
+| S10-05 | S10 / FP-13 (FP-58) | 以 375px 手機寬度開啟 `/staff/peak-hours?venue=1` | 場地選單與查看按鈕可操作，表格區域可水平捲動，整頁無水平溢出 | 375px 寬度下 `documentElement.scrollWidth <= innerWidth`（無整頁溢出），表格容器可水平捲動且選單可操作 | Pass | 彭權毅 / 2026-12-12 | [375px 手機畫面](evidence/s10/s10-05-mobile.jpg) |
+
 ## S25 / FP-90 驗收測試紀錄 (FP-93) — 2026-12-12
 
 在 Draft PR #27（`feature/FP-90-venue-change-log` commit `f84f39d`）本機獨立執行：`npm test` 50/50 通過（含 `test/venue-logs.test.js`），並於 Google Chrome 實測。
