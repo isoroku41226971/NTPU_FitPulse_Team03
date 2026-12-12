@@ -1286,7 +1286,71 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
 @media (max-width: 760px) {
   .kiosk-zone-switcher { grid-template-columns: 1fr; }
 }
-.kiosk-feedback { font-size: 16px; font-weight: 600; }
+.kiosk-feedback {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 22px;
+  margin: 0 0 18px;
+  border-radius: 12px;
+  outline: none;
+}
+.kiosk-feedback-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kiosk-feedback-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+.kiosk-feedback-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+.kiosk-feedback-detail {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.9;
+}
+.kiosk-feedback-in {
+  background: #ecfdf5;
+  border: 2px solid #15803d;
+  border-left: 8px solid #15803d;
+  color: #14532d;
+}
+.kiosk-feedback-in .kiosk-feedback-badge { background: #15803d; }
+.kiosk-feedback-out {
+  background: #fffbeb;
+  border: 2px solid #d97706;
+  border-left: 8px solid #d97706;
+  color: #78350f;
+}
+.kiosk-feedback-out .kiosk-feedback-badge { background: #d97706; }
+.kiosk-feedback-bind {
+  background: #eff6ff;
+  border: 2px solid #0284c7;
+  border-left: 8px solid #0284c7;
+  color: #0c4a6e;
+}
+.kiosk-feedback-bind .kiosk-feedback-badge { background: #0284c7; }
+.kiosk-feedback-error {
+  background: #fef2f2;
+  border: 2px solid #dc2626;
+  border-left: 8px solid #dc2626;
+  color: #991b1b;
+}
+.kiosk-feedback-error .kiosk-feedback-badge { background: #dc2626; }
 .reader-status {
   margin: 0 0 12px;
   padding: 10px 14px;

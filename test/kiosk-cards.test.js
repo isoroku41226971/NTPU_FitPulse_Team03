@@ -373,13 +373,21 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   // Check-out fails if student is not inside any venue
   const emptyOutCard = await request('/kiosk/check-out/card', kioskCookie, { card_uid: 'ZONE0001' });
   assert.equal(emptyOutCard.status, 409);
-  assert.match(await emptyOutCard.text(), /目前不在任何場地內/);
+  const emptyOutHtml = await emptyOutCard.text();
+  assert.match(emptyOutHtml, /data-feedback-kind="error"/);
+  assert.match(emptyOutHtml, /登記失敗/);
+  assert.match(emptyOutHtml, /目前不在任何場地內/);
 
   // Check-in card checks student01 into venue 1, rejects repeat at venue 1 and rejects entering a 2nd venue
   const inCard = await request('/kiosk/check-in/card', kioskCookie, { venue_id: 1, card_uid: 'ZONE0001' });
   assert.equal(inCard.status, 303);
-  assert.match(inCard.headers.get('location'), /zone=checkin&checkin_mode=card&action=in/);
+  const inCardLocation = inCard.headers.get('location');
+  assert.match(inCardLocation, /zone=checkin&checkin_mode=card&action=in/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 1').get().current_count, 1);
+  const inCardFollow = await (await request(inCardLocation, kioskCookie)).text();
+  assert.match(inCardFollow, /data-feedback-kind="in"/);
+  assert.match(inCardFollow, /進場成功 · Check-in/);
+  assert.match(inCardFollow, /已進入 重訓室/);
 
   const dupInCard = await request('/kiosk/check-in/card', kioskCookie, { venue_id: 1, card_uid: 'ZONE0001' });
   assert.equal(dupInCard.status, 409);
@@ -397,7 +405,9 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   assert.match(outCardLocation, /^\/kiosk\?zone=checkout&checkout_mode=card&action=out&visit_id=/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 1').get().current_count, 0);
   const outCardFollow = await (await request(outCardLocation, kioskCookie)).text();
-  assert.match(outCardFollow, /離開 重訓室/);
+  assert.match(outCardFollow, /data-feedback-kind="out"/);
+  assert.match(outCardFollow, /離場成功 · Check-out/);
+  assert.match(outCardFollow, /已離開 重訓室/);
 
   // Check-in / Check-out account mode requires student password verification and checks out without venue_id
   assert.equal((await request('/kiosk/check-in/account', kioskCookie, { venue_id: 2, identifier: 'student02', password: 'wrong' })).status, 401);
@@ -414,5 +424,7 @@ test('FP-97: kiosk separates Check-in and Check-out zones cleanly', async () => 
   assert.match(outAcctLocation, /^\/kiosk\?zone=checkout&checkout_mode=account&action=out&visit_id=/);
   assert.equal(db.prepare('SELECT current_count FROM venues WHERE venue_id = 2').get().current_count, 0);
   const outAcctFollow = await (await request(outAcctLocation, kioskCookie)).text();
-  assert.match(outAcctFollow, /離開 羽球場/);
+  assert.match(outAcctFollow, /data-feedback-kind="out"/);
+  assert.match(outAcctFollow, /離場成功 · Check-out/);
+  assert.match(outAcctFollow, /已離開 羽球場/);
 });
