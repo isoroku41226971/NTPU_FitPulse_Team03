@@ -86,18 +86,12 @@ function performKioskCheckIn(student, venueId) {
   return { status: 400, error: '無法完成入場登記，請通知櫃台人員協助。' };
 }
 
-function performKioskCheckOut(student, venueId) {
+function performKioskCheckOut(student) {
   const open = findOpenVisit(student.user_id);
   if (!open) {
     return {
       status: 409,
       error: `${student.display_name}（${student.username}）目前不在任何場地內，無法辦理離場。`,
-    };
-  }
-  if (open.venue_id !== venueId) {
-    return {
-      status: 409,
-      error: `${student.display_name}（${student.username}）目前在「${open.venue_name}」，請切換上方場地至「${open.venue_name}」再辦理離場。`,
     };
   }
   const outResult = checkOut(open.visit_id);
@@ -111,7 +105,7 @@ function toggleStudentAtVenue(student, venueId) {
   const open = findOpenVisit(student.user_id);
   if (open) {
     if (open.venue_id === venueId) {
-      return performKioskCheckOut(student, venueId);
+      return performKioskCheckOut(student);
     }
     return {
       status: 409,
@@ -174,29 +168,34 @@ function cardRedirectUrl(venueId, zone, outcome, legacyRedirect) {
   if (legacyRedirect) {
     return `/kiosk?venue_id=${venueId}&mode=card&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
   }
-  const modeParam = zone === 'checkout' ? 'checkout_mode=card' : 'checkin_mode=card';
-  return `/kiosk?venue_id=${venueId}&zone=${zone}&${modeParam}&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
+  if (zone === 'checkout') {
+    return `/kiosk?zone=checkout&checkout_mode=card&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
+  }
+  return `/kiosk?venue_id=${venueId}&zone=${zone}&checkin_mode=card&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
 }
 
 function accountRedirectUrl(venueId, zone, outcome, legacyRedirect) {
   if (legacyRedirect) {
     return `/kiosk?venue_id=${venueId}&mode=account&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
   }
-  const modeParam = zone === 'checkout' ? 'checkout_mode=account' : 'checkin_mode=account';
-  return `/kiosk?venue_id=${venueId}&zone=${zone}&${modeParam}&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
+  if (zone === 'checkout') {
+    return `/kiosk?zone=checkout&checkout_mode=account&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
+  }
+  return `/kiosk?venue_id=${venueId}&zone=${zone}&checkin_mode=account&action=${outcome.action}&visit_id=${outcome.visit.visit_id}`;
 }
 
-function handleCardRoute(req, res, { zone, perform, legacyRedirect = false }) {
-  const { venue } = resolveVenue(req);
-  if (!venue) {
+function handleCardRoute(req, res, { zone, perform, legacyRedirect = false, requireVenue = true }) {
+  const { venue } = requireVenue ? resolveVenue(req) : { venue: null };
+  if (requireVenue && !venue) {
     return renderKiosk(res, { status: 400, ...zoneRenderOpts(zone, 'card'), error: '請選擇有效的場地。' });
   }
+  const venueId = venue?.venue_id ?? null;
   const cardUid = typeof req.body?.card_uid === 'string' ? req.body.card_uid : '';
   const values = zone === 'checkout' ? { checkout_card_uid: cardUid } : { checkin_card_uid: cardUid, card_uid: cardUid };
   if (!cardUid.trim()) {
     return renderKiosk(res, {
       status: 400,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'card'),
       error: '請感應或輸入學生證卡號。',
     });
@@ -205,37 +204,38 @@ function handleCardRoute(req, res, { zone, perform, legacyRedirect = false }) {
   if (!student) {
     return renderKiosk(res, {
       status: 404,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'card'),
       error: '查無此卡號，請先登入學生帳號至「綁定學生證」或下方「現場綁定卡片」完成綁卡。',
       values,
     });
   }
 
-  const outcome = perform(student, venue.venue_id);
+  const outcome = perform(student, venueId);
   if (outcome.error) {
     return renderKiosk(res, {
       status: outcome.status,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'card'),
       error: outcome.error,
     });
   }
-  res.redirect(303, cardRedirectUrl(venue.venue_id, zone, outcome, legacyRedirect));
+  res.redirect(303, cardRedirectUrl(venueId, zone, outcome, legacyRedirect));
 }
 
-function handleAccountRoute(req, res, { zone, perform, legacyRedirect = false }) {
-  const { venue } = resolveVenue(req);
-  if (!venue) {
+function handleAccountRoute(req, res, { zone, perform, legacyRedirect = false, requireVenue = true }) {
+  const { venue } = requireVenue ? resolveVenue(req) : { venue: null };
+  if (requireVenue && !venue) {
     return renderKiosk(res, { status: 400, ...zoneRenderOpts(zone, 'account'), error: '請選擇有效的場地。' });
   }
+  const venueId = venue?.venue_id ?? null;
   const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const values = zone === 'checkout' ? { checkout_identifier: identifier } : { checkin_identifier: identifier, identifier };
   if (!identifier || !password) {
     return renderKiosk(res, {
       status: 400,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'account'),
       error: '請輸入學生帳號（或學號）和密碼。',
       values,
@@ -246,24 +246,24 @@ function handleAccountRoute(req, res, { zone, perform, legacyRedirect = false })
   if (!student || !verified || verified.role !== 'student') {
     return renderKiosk(res, {
       status: 401,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'account'),
       error: '學生帳號（或學號）或密碼錯誤。',
       values,
     });
   }
 
-  const outcome = perform(student, venue.venue_id);
+  const outcome = perform(student, venueId);
   if (outcome.error) {
     return renderKiosk(res, {
       status: outcome.status,
-      venueId: venue.venue_id,
+      venueId,
       ...zoneRenderOpts(zone, 'account'),
       error: outcome.error,
       values,
     });
   }
-  res.redirect(303, accountRedirectUrl(venue.venue_id, zone, outcome, legacyRedirect));
+  res.redirect(303, accountRedirectUrl(venueId, zone, outcome, legacyRedirect));
 }
 
 const kioskRouter = express.Router();
@@ -315,11 +315,11 @@ kioskRouter.post('/check-in/account', (req, res) => {
 });
 
 kioskRouter.post('/check-out/card', (req, res) => {
-  handleCardRoute(req, res, { zone: 'checkout', perform: performKioskCheckOut });
+  handleCardRoute(req, res, { zone: 'checkout', perform: performKioskCheckOut, requireVenue: false });
 });
 
 kioskRouter.post('/check-out/account', (req, res) => {
-  handleAccountRoute(req, res, { zone: 'checkout', perform: performKioskCheckOut });
+  handleAccountRoute(req, res, { zone: 'checkout', perform: performKioskCheckOut, requireVenue: false });
 });
 
 kioskRouter.post('/card', (req, res) => {
@@ -331,10 +331,11 @@ kioskRouter.post('/account', (req, res) => {
 });
 
 kioskRouter.post('/bind', (req, res) => {
-  const { venue } = resolveVenue(req);
-  if (!venue) {
+  const { venue, requested } = resolveVenue(req);
+  if (requested && !venue) {
     return renderKiosk(res, { status: 400, zone: 'bind', error: '請選擇有效的場地。' });
   }
+  const venueId = requested && venue ? venue.venue_id : null;
   const username = typeof req.body?.username === 'string' ? req.body.username.trim() : '';
   const password = typeof req.body?.password === 'string' ? req.body.password : '';
   const cardUid = typeof req.body?.card_uid === 'string' ? req.body.card_uid : '';
@@ -342,7 +343,7 @@ kioskRouter.post('/bind', (req, res) => {
   if (!username || !password || !cardUid.trim()) {
     return renderKiosk(res, {
       status: 400,
-      venueId: venue.venue_id,
+      venueId,
       zone: 'bind',
       error: '請填寫學生帳號、密碼與卡片內碼。',
       values: { bind_username: username, bind_card_uid: cardUid },
@@ -353,7 +354,7 @@ kioskRouter.post('/bind', (req, res) => {
   if (!user || user.role !== 'student') {
     return renderKiosk(res, {
       status: 401,
-      venueId: venue.venue_id,
+      venueId,
       zone: 'bind',
       error: '學生帳號或密碼錯誤。',
       values: { bind_username: username, bind_card_uid: cardUid },
@@ -364,7 +365,7 @@ kioskRouter.post('/bind', (req, res) => {
   if (result.error === 'invalid-card') {
     return renderKiosk(res, {
       status: 400,
-      venueId: venue.venue_id,
+      venueId,
       zone: 'bind',
       error: '請輸入有效的卡號（4–32 碼英數字）。',
       values: { bind_username: username, bind_card_uid: cardUid },
@@ -373,7 +374,7 @@ kioskRouter.post('/bind', (req, res) => {
   if (result.error === 'card-in-use') {
     return renderKiosk(res, {
       status: 409,
-      venueId: venue.venue_id,
+      venueId,
       zone: 'bind',
       error: '這張卡片已綁定其他學生帳號。',
       values: { bind_username: username, bind_card_uid: cardUid },
@@ -381,7 +382,8 @@ kioskRouter.post('/bind', (req, res) => {
   }
 
   const boundLabel = encodeURIComponent(`${user.display_name}（${user.username}）`);
-  res.redirect(303, `/kiosk?venue_id=${venue.venue_id}&zone=checkin&checkin_mode=card&bound=${boundLabel}`);
+  const venueQuery = venueId ? `venue_id=${venueId}&` : '';
+  res.redirect(303, `/kiosk?${venueQuery}zone=checkin&checkin_mode=card&bound=${boundLabel}`);
 });
 
 module.exports = { kioskRouter, toggleStudentAtVenue, performKioskCheckIn, performKioskCheckOut };

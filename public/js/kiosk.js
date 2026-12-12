@@ -11,12 +11,11 @@
   const venueLinks = [...root.querySelectorAll('[data-kiosk-venue]')];
 
   function updateVenueLinks() {
-    const activeZone = root.dataset.activeZone || 'checkin';
     const checkinMode = root.dataset.checkinMode || 'card';
     const checkoutMode = root.dataset.checkoutMode || 'card';
     for (const link of venueLinks) {
       const venueId = link.dataset.kioskVenue;
-      link.href = `/kiosk?venue_id=${encodeURIComponent(venueId)}&zone=${encodeURIComponent(activeZone)}&checkin_mode=${encodeURIComponent(checkinMode)}&checkout_mode=${encodeURIComponent(checkoutMode)}`;
+      link.href = `/kiosk?venue_id=${encodeURIComponent(venueId)}&zone=checkin&checkin_mode=${encodeURIComponent(checkinMode)}&checkout_mode=${encodeURIComponent(checkoutMode)}`;
     }
   }
 
