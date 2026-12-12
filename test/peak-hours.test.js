@@ -48,6 +48,12 @@ test('staff chart handles empty data, shows seeded venues and stays isolated fro
     const html = await result.text();
     assert.match(html, /Demo data · 虛構示範資料/);
     assert.match(html, /羽球場 · 每小時平均同時在場人數/);
+    assert.match(html, /datetime="2026-11-16"/);
+    assert.match(html, /datetime="2026-12-13"/);
+    assert.match(html, /0＝平均 0 人 · —＝沒有紀錄/);
+    const top = html.match(/<ol class="peak-hours-top">([\s\S]*?)<\/ol>/)?.[1] ?? '';
+    assert.equal((top.match(/<li>/g) ?? []).length, 3);
+    assert.match(top, /^\s*<li>週四 19:00–20:00/);
     assert.equal(averageHeadcounts(2).length, 7 * 24);
   } finally {
     await new Promise(resolve => server.close(resolve));

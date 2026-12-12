@@ -23,6 +23,7 @@
         <% if (locals.staffSection) { %>
           <button id="staff-drawer-trigger" type="button" aria-controls="staff-drawer" aria-expanded="false" aria-haspopup="dialog">
             <span aria-hidden="true">☰</span> 櫃台選單
+            <span id="staff-pending-badge" <%= locals.reportCount > 0 ? '' : 'hidden' %>><%= locals.reportCount > 0 ? locals.reportCount + ' 件待處理' : '' %></span>
           </button>
         <% } else { %>
           <a href="/staff">櫃台專區</a>

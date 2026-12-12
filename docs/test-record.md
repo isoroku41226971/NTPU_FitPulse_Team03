@@ -220,6 +220,16 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S24-01 | S24 / FP-84 (FP-87) | 驗證閉館清場（開始閉館清場、逐一確認已離場、全數離場顯示完成）與維修定時降容到期自動恢復 | 閉館清場流程與定時降容/到期自動恢復皆正常，未登入 302、學生 403 | `test/closing-maintenance.test.js` 與完整 `npm test` 51/51 全數通過 | Pass | 彭權毅 / 2026-12-12 | `test/closing-maintenance.test.js` |
 | S24-02 | S24 / FP-84 (FP-95) | 開啟 `/staff` 確認整合為 `#venue-status`（「變更場地狀態」）三模式互斥切換（正常開放 / 停止開放 / 維修縮減） | 舊分開區塊已整合為單一互斥三模式控制；切換停止開放自動清除臨時容量，切回正常開放恢復原容量 | `/staff` 顯示 `#venue-status`「變更場地狀態」三模式控制；互斥切換與自動清除由 `test/closing-maintenance.test.js` 與畫面驗證通過 | Pass | 彭權毅 / 2026-12-12 | [整合三模式場地狀態](evidence/s24/s24-01-unified-status.jpg) |
 
+## S21 / FP-67 驗收測試紀錄 (FP-69) — 2026-12-12
+
+在 PR #23（`codex/FP-67-staff-workflow` commit `2f2e51a`）本機獨立執行：`npm test` 74/74 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S21-01 | S21 / FP-67 (FP-69) | 執行種子資料後檢視 `/staff/peak-hours` 尖峰摘要前三時段、四週日期區間與 `0` / `—` 圖例 | 熱圖上方顯示前三尖峰時段與四週起訖日期及圖例，與表格數字一致 | 頁面顯示尖峰前三時段摘要、四週資料區間與數值圖例；`test/peak-hours.test.js` 全數通過 | Pass | 彭權毅 / 2026-12-12 | [尖峰摘要與圖例](evidence/s21/s21-01-peak-summary.jpg) |
+| S21-03 | S21 / FP-67 (FP-69) | 375px 手機寬度檢視 `/staff/peak-hours` 捲動與固定欄 | 整頁無水平溢出，熱圖內可捲動並固定星期欄名與時段欄 | 375px 無整頁水平溢出，熱圖可獨立捲動且表頭/時段欄清晰可見 | Pass | 彭權毅 / 2026-12-12 | [375px 固定欄熱圖](evidence/s21/s21-03-mobile-sticky.jpg) |
+| S21-05 | S21 / FP-67 (FP-69) | 在 `/staff/check`（進出場登記）輸入學號 `00000004` 篩選學生後為 `student04` 辦理重訓室進場、`student02` 辦理羽球場進場，再於「目前場內」依場地篩選「重訓室」 | 輸入 `00000004` 篩選出 `示範學生 04（student04 · 00000004）`；「目前場內」依重訓室篩選後僅顯示重訓室的 `student04` | `/staff/check` 學號搜尋精準篩選出 `student04`；兩位學生分別進場後，選擇「重訓室」篩選僅顯示重訓室的 `student04`（羽球場的 `student02` 已隱藏） | Pass | 彭權毅 / 2026-12-12 | [學號搜尋篩選](evidence/s21/s21-05-student-search.jpg)、[場地篩選目前場內](evidence/s21/s21-05-venue-filter.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |

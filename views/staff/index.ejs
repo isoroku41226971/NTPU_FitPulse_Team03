@@ -10,30 +10,21 @@
   <div class="notice notice-error" role="alert"><%= error %></div>
 <% } %>
 
-<h2>Check-in</h2>
-<form class="report-form" method="post" action="/staff/check-in">
-  <div class="field">
-    <label for="username">學生</label>
-    <select id="username" name="username" required>
-      <option value="">請選擇學生</option>
-      <% for (const student of students) { %>
-        <option value="<%= student.username %>" <%= values.username === student.username ? 'selected' : '' %>><%= student.display_name %>（<%= student.username %>）</option>
-      <% } %>
-    </select>
+<% const overstayCount = openVisits.filter(visit => visit.is_overstay).length; %>
+<% if (overstayCount > 0) { %>
+  <div class="notice notice-overstay" role="status">
+    目前有 <strong><%= overstayCount %></strong> 位學生在場超過 2 小時，請到<a href="/staff/check">進出場登記</a>確認是否忘記辦理 check-out。
   </div>
-  <div class="field">
-    <label for="venue_id">場地</label>
-    <select id="venue_id" name="venue_id" required>
-      <option value="">請選擇場地</option>
-      <% for (const venue of venues) { %>
-        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %>（<%= venue.current_count %> / <%= venue.capacity %> 人<%= venue.current_count >= venue.capacity ? '，已滿' : venue.held_count ? '，' + venue.held_label : '' %>）</option>
-      <% } %>
-    </select>
-  </div>
-  <div>
-    <button type="submit" class="btn">Check-in</button>
-  </div>
-</form>
+<% } %>
+<section class="notice" aria-label="進出場登記捷徑">
+  <p>
+    <strong>目前場內（<%= openVisits.length %> 人）</strong>
+    · 櫃台 Check-in 與 Check-out 已整合至左側「☰ 櫃台選單」獨立分頁，方便直接管理場地狀態與公告。
+  </p>
+  <p>
+    <a class="btn" href="/staff/check">前往進出場登記（Check-in / Check-out）</a>
+  </p>
+</section>
 
 <%- include('venue-settings') %>
 
@@ -124,52 +115,7 @@
   <% } %>
 </section>
 
-<% const overstayCount = openVisits.filter(visit => visit.is_overstay).length; %>
-<h2>目前場內（<%= openVisits.length %> 人）</h2>
-<% if (overstayCount > 0) { %>
-  <div class="notice notice-overstay" role="status">
-    目前有 <strong><%= overstayCount %></strong> 位學生在場超過 2 小時，請確認是否忘記辦理 check-out。
-  </div>
-<% } %>
-<% if (openVisits.length === 0) { %>
-  <p class="muted">目前沒有人在場內。</p>
-<% } else { %>
-  <div class="report-table-wrapper" role="region" aria-label="目前場內名單" tabindex="0">
-    <table class="report-table">
-      <thead>
-        <tr>
-          <th scope="col">學生</th>
-          <th scope="col">場地</th>
-          <th scope="col">Check-in 時間</th>
-          <th scope="col">停留時長</th>
-          <th scope="col">離場</th>
-        </tr>
-      </thead>
-      <tbody>
-        <% for (const visit of openVisits) { %>
-          <tr data-visit-id="<%= visit.visit_id %>" class="<%= visit.is_overstay ? 'visit-overstay' : '' %>">
-            <td><%= visit.display_name %>（<%= visit.username %>）</td>
-            <td><%= visit.venue_name %></td>
-            <td><%= visit.checked_in_at %></td>
-            <td class="visit-stay-cell">
-              <span class="visit-stay-label"><%= visit.stay_label %></span>
-              <% if (visit.is_overstay) { %>
-                <span class="overstay-badge" role="status">逾時提醒 · 請確認是否忘記 check-out</span>
-              <% } %>
-            </td>
-            <td>
-              <form method="post" action="/staff/check-out">
-                <input type="hidden" name="visit_id" value="<%= visit.visit_id %>">
-                <button type="submit" class="btn" aria-label="為 <%= visit.username %> 辦理 Check-out">Check-out</button>
-              </form>
-            </td>
-          </tr>
-        <% } %>
-      </tbody>
-    </table>
-  </div>
-<% } %>
-<p class="muted">請確認學生與場地後，按 Check-out 辦理離場。本系統所有資料皆為虛構的示範資料。</p>
+<p class="muted">本系統所有資料皆為虛構的示範資料。</p>
 
 <script src="/js/staff-venue-status.js" defer></script>
 <%- include('../partials/footer') %>

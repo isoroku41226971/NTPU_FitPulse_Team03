@@ -61,9 +61,12 @@ test('FP-72: staff open-visit list formats stay duration and flags overstays >= 
   assert.match(recentRow.stay_label, /已入場 30 分鐘/);
   assert.match(overdueRow.stay_label, /已入場 2 小時 15 分/);
 
-  const html = await (await request('/staff', staff)).text();
+  // FP-67 moved the open-visit list to the check page; the desk keeps the overstay alert.
+  const desk = await (await request('/staff', staff)).text();
+  assert.match(desk, /目前有 <strong>1<\/strong> 位學生在場超過 2 小時/);
+  const html = await (await request('/staff/check', staff)).text();
   assert.match(html, /目前有 <strong>1<\/strong> 位學生在場超過 2 小時/);
-  assert.match(html, new RegExp(`data-visit-id="${overdue.visit.visit_id}" class="visit-overstay"`));
+  assert.match(html, new RegExp(`data-visit-id="${overdue.visit.visit_id}" data-venue-id="\\d+" class="visit-overstay"`));
   assert.match(html, /逾時提醒 · 請確認是否忘記 check-out/);
   assert.match(html, /已入場 2 小時 15 分/);
 });

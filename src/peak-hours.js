@@ -25,24 +25,40 @@ function averageHeadcounts(venueId) {
       GROUP BY start_at
     )
     SELECT (CAST(strftime('%w', start_at) AS INTEGER) + 6) % 7 AS weekday,
-           strftime('%H:00', start_at) AS hour, AVG(headcount) AS average
-    FROM totals GROUP BY weekday, hour ORDER BY hour, weekday
+           strftime('%H:00', start_at) AS hour, AVG(headcount) AS average,
+           date(first_hour) AS sample_start, date(end_at, '-1 day') AS sample_end
+    FROM totals, bounds GROUP BY weekday, hour ORDER BY hour, weekday
   `).all(venueId, venueId);
 }
 
 router.get('/', (req, res) => {
   const venues = db.prepare('SELECT venue_id, name, capacity FROM venues ORDER BY venue_id').all();
   const venue = venues.find(item => String(item.venue_id) === req.query.venue) ?? venues[0];
-  const cells = venue ? averageHeadcounts(venue.venue_id) : [];
+  const cells = venue ? averageHeadcounts(venue.venue_id).map(cell => ({
+    ...cell, value: Math.round(cell.average * 10) / 10,
+  })) : [];
   const hours = new Map();
   for (const cell of cells) {
     // Use the standard venue capacity to keep the colour scale stable over time.
     const ratio = cell.average / venue.capacity;
     const band = ratio >= 0.6 ? 'high' : ratio >= 0.3 ? 'medium' : ratio > 0 ? 'low' : 'zero';
     if (!hours.has(cell.hour)) hours.set(cell.hour, { label: cell.hour, cells: Array(weekdays.length).fill(null) });
-    hours.get(cell.hour).cells[cell.weekday] = { value: Math.round(cell.average * 10) / 10, band };
+    hours.get(cell.hour).cells[cell.weekday] = { value: cell.value, band };
   }
-  res.render('staff/peak-hours', { title: '尖峰人潮圖', venues, venue, weekdays, hours: [...hours.values()] });
+  const peaks = cells.filter(cell => cell.average > 0)
+    .sort((a, b) => b.average - a.average || a.weekday - b.weekday || a.hour.localeCompare(b.hour))
+    .slice(0, 3)
+    .map(cell => ({
+      weekday: weekdays[cell.weekday],
+      from: cell.hour,
+      to: String(Number(cell.hour.slice(0, 2)) + 1).padStart(2, '0') + ':00',
+      average: cell.value,
+    }));
+
+  res.render('staff/peak-hours', {
+    title: '尖峰人潮圖', venues, venue, weekdays, hours: [...hours.values()], peaks,
+    sample: cells[0],
+  });
 });
 
 module.exports = { router, averageHeadcounts };

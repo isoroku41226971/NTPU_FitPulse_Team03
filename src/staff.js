@@ -61,23 +61,39 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
   });
 }
 
-// Front-desk page: check-in form, headcount per venue and who is inside now.
-router.get('/', (req, res) => {
-  const clearanceMode = req.query.clearance === '1';
-  const checkedOutId = parseId(req.query.checked_out);
+function renderCheckPage(res, { status = 200, message = null, error = null, values = {} } = {}) {
+  // Held places (FP-53): the check page also passes on holds past their 10 minutes.
+  if (refreshHolds()) notifyVenuesChanged();
+  res.status(status).render('staff/check', {
+    title: '進出場登記',
+    venues: listVenues(),
+    students: listStudents(),
+    openVisits: listOpenVisits(),
+    reportCount: pendingReportCount(),
+    message,
+    error,
+    values,
+  });
+}
+
+function statusMessageFromQuery(query) {
+  const checkedOutId = parseId(query.checked_out);
   const checkedOut = checkedOutId && getVisit(checkedOutId);
   if (checkedOut?.checked_out_at) {
-    return renderDesk(res, {
-      clearanceMode,
-      message: `已為 ${checkedOut.display_name}（${checkedOut.username}）check-out 離開${checkedOut.venue_name}，離場時間：${checkedOut.checked_out_at}`,
-    });
+    return `已為 ${checkedOut.display_name}（${checkedOut.username}）check-out 離開${checkedOut.venue_name}，離場時間：${checkedOut.checked_out_at}`;
   }
-  const visitId = parseId(req.query.checked_in);
+  const visitId = parseId(query.checked_in);
   const visit = visitId && getVisit(visitId);
-  renderDesk(res, {
-    clearanceMode,
-    message: visit ? `已為 ${visit.display_name}（${visit.username}）check-in 到${visit.venue_name}` : null,
-  });
+  return visit ? `已為 ${visit.display_name}（${visit.username}）check-in 到${visit.venue_name}` : null;
+}
+
+// Front-desk page: venue settings overview and link to check-in / check-out page.
+router.get('/', (req, res) => {
+  renderDesk(res, { clearanceMode: req.query.clearance === '1', message: statusMessageFromQuery(req.query) });
+});
+
+router.get('/check', (req, res) => {
+  renderCheckPage(res, { message: statusMessageFromQuery(req.query) });
 });
 
 // Change log (S25): the 3-mode status control (FP-84) changes the opening status and the
@@ -276,34 +292,37 @@ router.post('/venues/:id/announcement', (req, res) => {
 });
 
 router.post('/check-in', (req, res) => {
+  const toCheck = req.body?.return_to === 'check';
+  const renderTarget = toCheck ? renderCheckPage : renderDesk;
+  const baseRedirect = toCheck ? '/staff/check' : '/staff';
   const username = typeof req.body.username === 'string' ? req.body.username.trim() : '';
   const venueId = parseId(req.body.venue_id);
   const values = { username, venueId };
   if (!username || !venueId) {
-    return renderDesk(res, { status: 400, error: '請選擇學生和場地', values });
+    return renderTarget(res, { status: 400, error: '請選擇學生和場地', values });
   }
   const result = checkIn(username, venueId);
   if (result.error === 'closed') {
     const { name, availability, closure_reason: reason } = result.venue;
     const state = availability === '課程使用中' && reason ? '暫停開放' : availability;
     const details = reason ? `（${reason}）` : '';
-    return renderDesk(res, { status: 409, error: `${name}目前${state}，暫停入場${details}`, values });
+    return renderTarget(res, { status: 409, error: `${name}目前${state}，暫停入場${details}`, values });
   }
   if (result.error === 'unknown-student') {
-    return renderDesk(res, { status: 400, error: '查無此學生帳號', values });
+    return renderTarget(res, { status: 400, error: '查無此學生帳號', values });
   }
   if (result.error === 'unknown-venue') {
-    return renderDesk(res, { status: 400, error: '找不到這個場地', values });
+    return renderTarget(res, { status: 400, error: '找不到這個場地', values });
   }
   if (result.error === 'already-inside') {
-    return renderDesk(res, {
+    return renderTarget(res, {
       status: 409,
       error: `${result.user.display_name} 目前已在${result.insideVenue}，需要先 check-out 才能再 check-in`,
       values,
     });
   }
   if (result.error === 'daily-limit') {
-    return renderDesk(res, {
+    return renderTarget(res, {
       status: 409,
       error: `${result.user.display_name} 今天已 check-in ${result.used} 次，已達每日上限 ${result.limit} 次，明天才能再 check-in`,
       values,
@@ -311,7 +330,7 @@ router.post('/check-in', (req, res) => {
   }
   if (result.error === 'reserved') {
     const [first] = result.holds;
-    return renderDesk(res, {
+    return renderTarget(res, {
       status: 409,
       error: `${result.venue.name}的空位保留給候補學生${result.holds.map(h => h.display_name).join('、')}，`
         + `${first.held_until_label} 前未報到才會釋出（${result.venue.current_count} / ${result.venue.capacity} 人）`,
@@ -319,26 +338,31 @@ router.post('/check-in', (req, res) => {
     });
   }
   if (result.error === 'full') {
-    return renderDesk(res, {
+    return renderTarget(res, {
       status: 409,
       error: `${result.venue.name}已滿，可加入候補（${result.venue.current_count} / ${result.venue.capacity} 人）`,
       values,
     });
   }
-  res.redirect(303, '/staff?checked_in=' + result.visit.visit_id);
+  res.redirect(303, `${baseRedirect}?checked_in=${result.visit.visit_id}`);
 });
 
 router.post('/check-out', (req, res) => {
+  const toCheck = req.body?.return_to === 'check';
+  const renderTarget = toCheck ? renderCheckPage : renderDesk;
+  const baseRedirect = toCheck ? '/staff/check' : '/staff';
   const visitId = parseId(req.body?.visit_id);
   if (!visitId) {
-    return renderDesk(res, { status: 400, error: '請選擇有效的場內紀錄' });
+    return renderTarget(res, { status: 400, error: '請選擇有效的場內紀錄' });
   }
   const result = checkOut(visitId);
   if (result.error === 'not-inside') {
-    return renderDesk(res, { status: 409, error: '學生不在場內或此筆紀錄已 check-out，請確認目前場內名單' });
+    return renderTarget(res, { status: 409, error: '學生不在場內或此筆紀錄已 check-out，請確認目前場內名單' });
   }
-  const suffix = req.body?.return_to === 'clearance' ? '&clearance=1#closing-clearance' : '';
-  res.redirect(303, '/staff?checked_out=' + result.visit.visit_id + suffix);
+  if (req.body?.return_to === 'clearance') {
+    return res.redirect(303, `/staff?checked_out=${result.visit.visit_id}&clearance=1#closing-clearance`);
+  }
+  res.redirect(303, `${baseRedirect}?checked_out=${result.visit.visit_id}`);
 });
 
 module.exports = router;
