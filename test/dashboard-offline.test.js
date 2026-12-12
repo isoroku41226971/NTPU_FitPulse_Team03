@@ -104,6 +104,8 @@ function setupDashboardVm() {
   const admissionEl = createElement();
   const changedEl = createElement();
   const announcementEl = createElement();
+  // The waitlist length (FP-51) is on every card, also when nobody is logged in.
+  const waitlistCountEl = createElement();
   const card1 = createElement({
     classes: ['venue-card', 'crowd-green'],
     dataset: { venueId: '1', canEnter: 'true' },
@@ -114,6 +116,7 @@ function setupDashboardVm() {
       '.venue-admission': admissionEl,
       '.venue-changed': changedEl,
       '.venue-announcement': announcementEl,
+      '.waitlist-count': waitlistCountEl,
     },
   });
 
