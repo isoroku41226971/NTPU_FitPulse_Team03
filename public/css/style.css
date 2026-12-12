@@ -93,6 +93,16 @@
 }
 .venue-card h2 { font-size: 20px; font-weight: 700; margin: 0; }
 .venue-card-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.venue-heading { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.venue-heading h2 { margin: 0; }
+.venue-sport-icon {
+  width: 64px;
+  height: 64px;
+  flex: none;
+  display: block;
+  image-rendering: pixelated;
+  border-radius: 12px;
+}
 .venue-favorite {
   flex-shrink: 0;
   min-width: 36px;
