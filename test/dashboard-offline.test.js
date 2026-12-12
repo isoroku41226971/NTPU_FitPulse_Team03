@@ -106,6 +106,8 @@ function setupDashboardVm() {
   const announcementEl = createElement();
   // The waitlist length (FP-51) is on every card, also when nobody is logged in.
   const waitlistCountEl = createElement();
+  // Held places (FP-53) are shown on every card too.
+  const heldEl = createElement();
   // Expected reopening and favourite pinning (FP-78) are on every card too.
   const reopenEl = createElement();
   const favoriteEl = createElement({ children: { span: createElement() } });
@@ -124,6 +126,7 @@ function setupDashboardVm() {
       '.venue-changed': changedEl,
       '.venue-announcement': announcementEl,
       '.waitlist-count': waitlistCountEl,
+      '.venue-held': heldEl,
       '.venue-reopen': reopenEl,
       '.venue-favorite': favoriteEl,
       h2: nameEl,

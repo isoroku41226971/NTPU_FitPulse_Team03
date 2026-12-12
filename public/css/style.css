@@ -143,6 +143,11 @@
 .venue-waitlist { margin: 12px 0 0; color: #4b5563; }
 .waitlist-mine p { margin: 8px 0; font-weight: 700; }
 .waitlist-join, .waitlist-mine form { margin-top: 12px; }
+/* Held places (FP-53) */
+.venue-held { margin: 4px 0 0; color: #92400e; font-weight: 700; }
+.waitlist-held { color: #92400e; }
+.waitlist-notice-held { outline: 2px solid #d97706; font-weight: 700; }
+.waitlist-notice-expired, .waitlist-notice-skipped { outline: 1px solid rgba(200, 117, 106, .8); }
 .venue-card meter::-webkit-meter-optimum-value { background: var(--crowd-color); }
 .venue-card meter::-moz-meter-bar { background: var(--crowd-color); }
 @media (max-width: 600px) { .venue-grid { grid-template-columns: 1fr; } }
