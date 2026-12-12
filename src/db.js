@@ -61,6 +61,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
 `);
 
+// Synthetic analytics history is separate from the live check-in records.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS peak_hour_demo_visits (
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    entered_at TEXT NOT NULL,
+    left_at TEXT NOT NULL CHECK (left_at > entered_at)
+  );
+  CREATE INDEX IF NOT EXISTS peak_hour_demo_visits_venue_time
+    ON peak_hour_demo_visits (venue_id, entered_at, left_at);
+`);
+
 // Upgrade existing FP-5 databases in place, preserving counts and visits.
 if (!db.pragma('table_info(venues)').some(column => column.name === 'availability')) {
   db.exec(`ALTER TABLE venues ADD COLUMN availability TEXT NOT NULL DEFAULT '開放中'

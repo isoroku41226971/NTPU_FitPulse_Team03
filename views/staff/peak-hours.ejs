@@ -1,0 +1,47 @@
+<%- include('../partials/header') %>
+<h1>尖峰人潮圖</h1>
+<p><a href="/staff">返回櫃台專區</a></p>
+<p class="demo-label">Demo data · 虛構示範資料</p>
+
+<% if (venue) { %>
+  <form method="get" action="/staff/peak-hours" class="peak-hours-form">
+    <label for="peak-hours-venue">場地</label>
+    <select id="peak-hours-venue" name="venue">
+      <% for (const option of venues) { %>
+        <option value="<%= option.venue_id %>" <%= option.venue_id === venue.venue_id ? 'selected' : '' %>><%= option.name %></option>
+      <% } %>
+    </select>
+    <button class="btn" type="submit">查看</button>
+  </form>
+<% } %>
+
+<% if (hours.length) { %>
+  <p id="peak-hours-key" class="peak-hours-key">
+    顏色依原場地容量（<%= venue.capacity %> 人）標示
+    <span data-band="low">未滿 30%</span><span data-band="medium">30% 至未滿 60%</span><span data-band="high">60% 以上</span>
+  </p>
+  <div class="report-table-wrapper peak-hours-scroll" tabindex="0" role="region" aria-labelledby="peak-hours-caption">
+    <table class="report-table peak-hours-table" aria-describedby="peak-hours-key">
+      <caption id="peak-hours-caption"><%= venue.name %> · 每小時平均同時在場人數</caption>
+      <thead>
+        <tr>
+          <th scope="col">時段起點</th>
+          <% for (const weekday of weekdays) { %><th scope="col"><%= weekday %></th><% } %>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const hour of hours) { %>
+          <tr>
+            <th scope="row"><%= hour.label %></th>
+            <% for (const cell of hour.cells) { %>
+              <td data-band="<%= cell?.band ?? 'missing' %>"><%= cell?.value ?? '—' %></td>
+            <% } %>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+<% } else { %>
+  <p class="notice" role="status">目前沒有這個場地的人潮歷史資料。</p>
+<% } %>
+<%- include('../partials/footer') %>
