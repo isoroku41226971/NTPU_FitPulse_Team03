@@ -154,6 +154,16 @@ message and the dashboard remained 0. No console errors on the success tab.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
 
+## S22 / FP-72 驗收測試紀錄 (FP-75, FP-77) — 2026-12-12
+
+在 Draft PR #24（`feature/FP-72-staff-stay-and-reports` commit `04ecf78`）本機獨立執行：`npm test` 75/75 通過（含 `test/staff-stay-reports.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S22-01 | S22 / FP-72 (FP-75) | 幫 `student01` check-in 並將入場時間調至 150 分鐘前，檢視 `/staff` 在場名單 | 顯示已停留時長（超過 120 分鐘顯示逾時提醒標籤） | `/staff` 顯示「2 小時 30 分」與逾時提醒標籤 | Pass | 彭權毅 / 2026-12-12 | [逾時停留提醒](evidence/s22/s22-01-overstay-alert.jpg) |
+| S22-02 | S22 / FP-72 (FP-75) | 檢視 `/staff/reports`，將回報 #1 狀態改為「處理中」並填寫處理備註「已派員檢修臥推椅插銷，預計今日內完成」後儲存 | 卡片顯示狀態「處理中」與已儲存的「目前處理備註」，統計欄「處理中」為 1 | 儲存後回報 #1 卡片顯示「處理中」與「目前處理備註：已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [櫃台處理中與備註](evidence/s22/s22-02-staff-reports-triage.jpg) |
+| S22-03 | S22 / FP-72 (FP-77) | 以 `student01` 登入開啟 `/reports` 捲動至「我的回報進度」 | 顯示自己送出的回報狀態為「處理中」並列出「櫃台補充說明」 | 學生頁「我的回報進度」即時顯示「臥推椅靠背插銷卡住」、狀態「處理中」與櫃台補充說明「已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [學生查看處理中與補充說明](evidence/s22/s22-03-student-progress.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
