@@ -30,4 +30,31 @@
   </div>
   <button class="btn" type="submit">送出回報</button>
 </form>
+
+<section class="my-reports" id="my-reports" aria-labelledby="my-reports-title">
+  <h2 id="my-reports-title">我的回報進度</h2>
+  <% if (!myReports.length) { %>
+    <p class="muted">你還沒有送出過回報。</p>
+  <% } else { %>
+    <ol class="my-report-list">
+      <% for (const report of myReports) { %>
+        <% const statusClass = report.status === 'resolved' ? 'status-resolved' : (report.status === 'in_progress' ? 'status-in-progress' : 'status-submitted'); %>
+        <li class="my-report" id="my-report-<%= report.report_id %>" data-status="<%= report.status %>">
+          <div class="my-report-header">
+            <h3>#<%= report.report_id %> · <%= report.venue_name %> · <%= report.category %></h3>
+            <span class="status <%= statusClass %>"><%= report.status_label %></span>
+          </div>
+          <p class="report-meta">送出時間：<%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %><%= report.has_photo ? ' · 已附照片' : '' %></p>
+          <p class="venue-report-message"><%= report.message %></p>
+          <% if (report.merged_into) { %>
+            <p class="muted">已與同場地、同分類的回報 #<%= report.merged_into %> 合併處理。</p>
+          <% } %>
+          <% if (report.staff_note) { %>
+            <p class="report-note-saved"><strong>櫃台補充說明：</strong><%= report.staff_note %></p>
+          <% } %>
+        </li>
+      <% } %>
+    </ol>
+  <% } %>
+</section>
 <%- include('partials/footer') %>

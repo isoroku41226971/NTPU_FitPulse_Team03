@@ -1,40 +1,113 @@
 <%- include('../partials/header') %>
 <h1>場地問題回報</h1>
 <p><a href="/staff">返回櫃台專區</a></p>
-<% if (!reports.length) { %><p>目前沒有回報。</p><% } %>
+
+<ul class="status-counts" aria-label="回報狀態統計">
+  <li><span class="status status-submitted">待處理</span><strong><%= statusCounts.pending %></strong></li>
+  <li><span class="status status-in-progress">處理中</span><strong><%= statusCounts.in_progress %></strong></li>
+  <li><span class="status status-resolved">已解決</span><strong><%= statusCounts.resolved %></strong></li>
+</ul>
+
+<form method="get" action="/staff/reports" class="report-search" aria-label="篩選場地問題回報">
+  <div class="field">
+    <label for="filter-venue">場地</label>
+    <select id="filter-venue" name="venue_id">
+      <option value="">全部場地</option>
+      <% for (const venue of venues) { %>
+        <option value="<%= venue.venue_id %>" <%= filters.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="filter-status">處理狀態</label>
+    <select id="filter-status" name="status">
+      <option value="all" <%= filters.status === 'all' ? 'selected' : '' %>>全部狀態</option>
+      <% for (const option of reportStatuses) { %>
+        <option value="<%= option.value %>" <%= filters.status === option.value ? 'selected' : '' %>><%= option.label %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="search-actions">
+    <button class="btn" type="submit">套用篩選</button>
+    <% if (filters.venueId !== null || filters.status !== 'all') { %>
+      <a href="/staff/reports">重設篩選</a>
+    <% } %>
+  </div>
+</form>
+
+<% if (!reports.length) { %>
+  <p><%= filters.venueId !== null || filters.status !== 'all' ? '沒有符合篩選條件的回報。' : '目前沒有回報。' %></p>
+<% } %>
+
 <% for (const report of reports) { %>
-  <article class="notice" id="report-<%= report.report_id %>">
-    <h2><%= report.venue_name %> · <%= report.category %></h2>
-    <p><%= report.display_name %> · <%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %></p>
+  <% const statusClass = report.status === 'resolved' ? 'status-resolved' : (report.status === 'in_progress' ? 'status-in-progress' : 'status-submitted'); %>
+  <article class="notice report-card" id="report-<%= report.report_id %>" data-status="<%= report.status %>">
+    <div class="report-card-header">
+      <h2>#<%= report.report_id %> · <%= report.venue_name %> · <%= report.category %></h2>
+      <span class="status <%= statusClass %>"><%= report.status_label %></span>
+    </div>
+    <p class="report-meta"><%= report.display_name %> · <%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %></p>
     <p class="venue-report-message"><%= report.message %></p>
     <% if (report.has_photo) { %>
-      <a href="/staff/reports/<%= report.report_id %>/photo">
-        <img class="report-photo" src="/staff/reports/<%= report.report_id %>/photo" alt="回報 #<%= report.report_id %> 的現場照片" loading="lazy">
-      </a>
+      <div class="report-photo-wrap">
+        <a class="report-photo-trigger" href="/staff/reports/<%= report.report_id %>/photo" data-lightbox-src="/staff/reports/<%= report.report_id %>/photo" data-lightbox-alt="回報 #<%= report.report_id %>（<%= report.venue_name %> · <%= report.category %>）的現場照片">
+          <img class="report-photo" src="/staff/reports/<%= report.report_id %>/photo" alt="回報 #<%= report.report_id %> 的現場照片" loading="lazy">
+          <span class="report-photo-hint">點擊放大檢視</span>
+        </a>
+      </div>
     <% } %>
     <% if (report.merged_into) { %>
-      <p>已併入 <a href="#report-<%= report.merged_into %>">回報 #<%= report.merged_into %></a> · <%= report.resolved_at ? '已處理' : '待處理' %></p>
-    <% } else if (report.resolved_at) { %>
-      <p>已處理</p>
+      <p>已併入 <a href="#report-<%= report.merged_into %>">回報 #<%= report.merged_into %></a> · <%= report.status_label %></p>
     <% } else { %>
-      <form method="post" action="/staff/reports/<%= report.report_id %>/resolve">
-        <button class="btn" type="submit">標記已處理</button>
+      <% if (report.staff_note) { %>
+        <p class="report-note-saved"><strong>目前處理備註：</strong><%= report.staff_note %></p>
+      <% } %>
+      <form method="post" action="/staff/reports/<%= report.report_id %>/update" class="report-manage-form">
+        <div class="report-manage-row">
+          <div class="field">
+            <label for="status-<%= report.report_id %>">處理狀態</label>
+            <select id="status-<%= report.report_id %>" name="status">
+              <% for (const option of reportStatuses) { %>
+                <option value="<%= option.value %>" <%= report.status === option.value ? 'selected' : '' %>><%= option.label %></option>
+              <% } %>
+            </select>
+          </div>
+          <div class="field report-note-field">
+            <label for="note-<%= report.report_id %>">處理備註（最多 400 字）</label>
+            <textarea id="note-<%= report.report_id %>" name="staff_note" rows="2" maxlength="400" placeholder="例如：已通知總務處更換零件、預計週五復原"><%= report.staff_note %></textarea>
+          </div>
+        </div>
+        <div class="report-manage-actions">
+          <button class="btn" type="submit">儲存狀態與備註</button>
+        </div>
       </form>
-      <% const targets = reports.filter(other => other.report_id !== report.report_id && other.venue_id === report.venue_id &&
-        other.category === report.category && !other.merged_into && !other.resolved_at); %>
-      <% if (targets.length) { %>
-        <form method="post" action="/staff/reports/<%= report.report_id %>/merge">
-          <label for="merge-<%= report.report_id %>">將回報 #<%= report.report_id %> 合併到</label>
-          <select id="merge-<%= report.report_id %>" name="target_id" required>
-            <option value="">選擇主回報</option>
-            <% for (const target of targets) { %>
-              <option value="<%= target.report_id %>">#<%= target.report_id %> · <%= target.message.slice(0, 40) %></option>
-            <% } %>
-          </select>
-          <button class="btn" type="submit">合併回報</button>
-        </form>
+      <% if (!report.resolved_at) { %>
+        <% const targets = allReports.filter(other => other.report_id !== report.report_id && other.venue_id === report.venue_id &&
+          other.category === report.category && !other.merged_into && !other.resolved_at); %>
+        <% if (targets.length) { %>
+          <form method="post" action="/staff/reports/<%= report.report_id %>/merge" class="report-merge-form">
+            <label for="merge-<%= report.report_id %>">將回報 #<%= report.report_id %> 合併到</label>
+            <select id="merge-<%= report.report_id %>" name="target_id" required>
+              <option value="">選擇主回報</option>
+              <% for (const target of targets) { %>
+                <option value="<%= target.report_id %>">#<%= target.report_id %> · <%= target.message.slice(0, 40) %></option>
+              <% } %>
+            </select>
+            <button class="btn" type="submit">合併回報</button>
+          </form>
+        <% } %>
       <% } %>
     <% } %>
   </article>
 <% } %>
+
+<dialog id="report-lightbox" class="report-lightbox" aria-labelledby="report-lightbox-caption">
+  <div class="report-lightbox-bar">
+    <p id="report-lightbox-caption"></p>
+    <form method="dialog"><button type="submit" class="btn report-lightbox-close">關閉</button></form>
+  </div>
+  <img id="report-lightbox-image" src="" alt="">
+</dialog>
+
+<script src="/js/report-lightbox.js" defer></script>
 <%- include('../partials/footer') %>
