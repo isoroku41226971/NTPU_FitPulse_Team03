@@ -130,6 +130,13 @@ router.post('/check-in', (req, res) => {
       values,
     });
   }
+  if (result.error === 'daily-limit') {
+    return renderDesk(res, {
+      status: 409,
+      error: `${result.user.display_name} 今天已 check-in ${result.used} 次，已達每日上限 ${result.limit} 次，明天才能再 check-in`,
+      values,
+    });
+  }
   if (result.error === 'full') {
     return renderDesk(res, {
       status: 409,
