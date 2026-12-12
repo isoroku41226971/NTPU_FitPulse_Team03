@@ -154,6 +154,19 @@ message and the dashboard remained 0. No console errors on the success tab.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
 
+## S20 / FP-61 驗收測試紀錄 (FP-62, FP-71, FP-83, FP-89) — 2026-12-12
+
+在 PR #21（`codex/FP-61-dashboard-ui` commit `6465516`）本機獨立執行：`npm test` 52/52 全數通過（含 `dashboard-offline.test.js` 與跑馬燈連動測試），並於 Google Chrome 實測桌機（1280px）與手機（375px）畫面。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S20-01 | S20 / FP-61 (FP-62) | 開啟首頁檢查「崇越館開放時段」位置、預設收合與展開切換，並以 375px 寬度檢查溢出 | 僅出現在羽球場卡片內且預設收合，點擊可展開/收合，桌機與手機皆無水平溢出 | 僅羽球場卡片含 `<details>`，初始 `open=false`、點擊後展開；1280px 與 375px 皆無水平溢出 | Pass | 彭權毅 / 2026-12-12 | [桌機展開與工具列](evidence/s20/s20-01-hours-toolbar-desktop.jpg)、[375px 手機版](evidence/s20/s20-01-mobile.jpg) |
+| S20-02 | S20 / FP-61 (FP-62, FP-71) | 依序發布 1 則一般資訊與 1 則緊急休館公告，檢查單則隱藏暫停鍵、多則最新優先、分級標籤與頁碼 | 僅 1 則時暫停鍵隱藏；第 2 則發布後即時優先顯示最新一則，顯示分級標籤「緊急休館」與頁碼 `1 / 2` | 單則時 `#bulletin-pause` 隱藏；發布第 2 則後即時顯示「最新公告 緊急休館 1 / 2 ‹ › ⏸」並優先顯示羽球場緊急休館 | Pass | 彭權毅 / 2026-12-12 | [跑馬燈分級與頁碼](evidence/s20/s20-02-bulletins-levels-pagination.jpg) |
+| S20-04 | S20 / FP-61 (FP-62) | 未登入與學生分別存取 `/staff/bulletins` | 未登入導向登入頁（302）；學生回傳 403 | 未登入回傳 HTTP 302；學生回傳 HTTP 403；Staff 正常開啟管理頁 | Pass | 彭權毅 / 2026-12-12 | HTTP / Chrome 實測 |
+| S20-06 | S20 / FP-61 (FP-62, FP-71) | 檢視首頁緊湊工具列、綠黃紅圓點圖例、「只看現在可入場的場地」篩選與頁首導覽列 | 工具列與卡片對齊、圖例具綠黃紅圓點、篩選可用；Staff 頁首具櫃台選單抽屜且無水平溢出 | 首頁工具列、圖例與篩選皆正常；Staff 頁首顯示櫃台選單按鈕且無水平溢出 | Pass | 彭權毅 / 2026-12-12 | [Staff 頁首導覽列](evidence/s20/s20-07-staff-header.jpg) |
+| S20-08 | S20 / FP-61 (FP-83) | 櫃台在 `/staff` 設定重訓室臨時容量為 15，觀察首頁看板與跑馬燈即時同步 | 首頁看板與跑馬燈即時顯示臨時容量調整，清除後消失 | 設定臨時容量 15 後，首頁看板即時顯示 `1 / 15 人` 並連動跑馬燈；相關自動化測試（含場地公告連動）全數通過 | Pass | 彭權毅 / 2026-12-12 | [臨時容量連動跑馬燈](evidence/s20/s20-08-marquee-capacity-sync.jpg) |
+| S20-09 | S20 / FP-61 (FP-89) | 首頁保持開啟並 check-in 1 人（`1 / 15 人`）；停止伺服器模擬斷線；重啟伺服器後點擊 `#reconnect-live`（「重新連線」） | 斷線時保留最後有效人數（`1 / 15 人`），顯示 `#offline-banner` 與 `#stale-data`；重連後恢復「● 即時更新中」且警示橫幅隱藏 | 斷線期間人數維持 `1 / 15 人`、`#offline-banner` 與 `#stale-data` 顯示；重啟後點擊「重新連線」即恢復「● 即時更新中」且橫幅隱藏；`dashboard-offline.test.js` 2/2 通過 | Pass | 彭權毅 / 2026-12-12 | [斷線過期警示橫幅](evidence/s20/s20-09-offline-stale-banner.jpg)、[手動重連恢復即時](evidence/s20/s20-09-reconnected.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
