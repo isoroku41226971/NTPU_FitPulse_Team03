@@ -123,17 +123,17 @@ message and the dashboard remained 0. No console errors on the success tab.
 | S7-05 | S7 / FP-10 (FP-52) | `student01` 點擊「取消候補」，觀察 `student02` 開啟中的首頁（不重新整理） | `student02` 免重新整理即自動遞補為第 1 位 | `student02` 免重新整理即自動更新為「你排第 1 位」且顯示「候補 1 人」 | Pass | 彭權毅 / 2026-12-11 | [免重整遞補第1位](evidence/s7/s7-05-student2-live-pos1.jpg) |
 | S7-06 | S7 / FP-10 (FP-52) | `staff01` 與未登入訪客分別 `POST /waitlist` | 櫃台回傳 `403`；未登入導向 `/login`（302） | `staff01` 回傳 HTTP `403`；未登入訪客回傳 HTTP `302` 並導向 `/login` | Pass | 彭權毅 / 2026-12-11 | `test/waitlist.test.js` + Chrome/HTTP 實測 |
 
-## S8 空位保留給候補第一位 — 待測
+## S8 空位保留給候補第一位 (FP-54) — 2026-12-12
 
-測試案例由作者（陳泓青）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員實測後填寫（FP-54）。自動測試在 `test/holds.test.js`。準備：刪除 `data/` 後 `npm start`；一個瀏覽器用 `staff01` / `staff-demo` 開 `/staff`，另一個瀏覽器（或無痕視窗）用學生帳號開首頁。截圖請包含排球場卡片。
+測試案例由作者（陳泓青）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員（彭權毅）於 PR #20（`feature/FP-53-waitlist-holds-po` commit `ccf2561`，`npm test` 90/90 pass，含 `test/holds.test.js` 14/14）實測後填寫。準備：刪除 `data/` 後 `npm start`；一個瀏覽器用 `staff01` / `staff-demo` 開 `/staff`，另一個瀏覽器用學生帳號開首頁。截圖皆包含排球場卡片。
 
 | Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| S8-01 | S8（AC1） | 1. 櫃台把排球場臨時容量設為 1，幫「示範學生 02」check-in 到排球場<br>2. `student01` 登入首頁，在排球場按「加入候補」<br>3. 櫃台幫「示範學生 02」check-out，學生頁面不要重新整理 | 學生頁面自動出現「排球場的名額保留給你，請在 HH:MM 前到櫃台 check-in」（HH:MM 是 10 分鐘後）；排球場卡片顯示「1 個名額保留給候補中」、「開放中 · 名額保留給候補」 |  |  |  |  |
-| S8-02 | S8（AC2） | 接 S8-01，櫃台幫「示範學生 03」check-in 到排球場 | 被拒絕，顯示「排球場的空位保留給候補學生示範學生 01，HH:MM 前未報到才會釋出」；人數不變 |  |  |  |  |
-| S8-03 | S8（AC1） | 接 S8-02，櫃台幫「示範學生 01」check-in 到排球場 | 成功；學生頁面的保留提示自動消失，卡片顯示 1 / 1 人 |  |  |  |  |
-| S8-04 | S8（AC3） | 重做 S8-01（`student01` 第 1 位、`student02` 第 2 位候補），check-out 後等 10 分鐘以上，再重新整理 `student01` 的首頁 | `student01` 看到「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 的頁面出現保留提示 |  |  |  |  |
-| S8-05 | S8 + S9 | 重做 S8-01，但先讓 `student01` 當天 check-in、check-out 共 3 次，再讓 `student02` 也加入候補，然後 check-out | `student01` 被移出候補並看到「你今天已 check-in 3 次，已移出排球場的候補。」；名額保留給 `student02` |  |  |  |  |
+| S8-01 | S8（AC1） | 1. 櫃台把排球場臨時容量設為 1，幫「示範學生 02」check-in 到排球場<br>2. `student01` 登入首頁，在排球場按「加入候補」<br>3. 櫃台幫「示範學生 02」check-out，學生頁面不要重新整理 | 學生頁面自動出現「排球場的名額保留給你，請在 HH:MM 前到櫃台 check-in」（HH:MM 是 10 分鐘後）；排球場卡片顯示「1 個名額保留給候補中」、「開放中 · 名額保留給候補」 | 免重新整理，學生頁即時出現「排球場的名額保留給你，請在 20:22 前到櫃台 check-in」；排球場卡片顯示「開放中 · 名額保留給候補」、「0 / 1 人」、「1 個名額保留給候補中」 | Pass | 彭權毅 / 2026-12-12 | [免重整保留名額通知](evidence/s8/s8-01-held-live.jpg) |
+| S8-02 | S8（AC2） | 接 S8-01，櫃台幫「示範學生 03」check-in 到排球場 | 被拒絕，顯示「排球場的空位保留給候補學生示範學生 01，HH:MM 前未報到才會釋出」；人數不變 | 被拒絕並顯示「排球場的空位保留給候補學生示範學生 01，20:22 前未報到才會釋出（0 / 1 人）」，人數維持 0 | Pass | 彭權毅 / 2026-12-12 | [非保留學生遭拒](evidence/s8/s8-02-other-refused.jpg) |
+| S8-03 | S8（AC1） | 接 S8-02，櫃台幫「示範學生 01」check-in 到排球場 | 成功；學生頁面的保留提示自動消失，卡片顯示 1 / 1 人 | 櫃台 check-in 成功；`student01` 首頁的保留提示自動消失，排球場卡片更新為「開放中 · 已滿」、「1 / 1 人」、「候補 0 人」 | Pass | 彭權毅 / 2026-12-12 | [保留學生報到成功](evidence/s8/s8-03-checked-in.jpg) |
+| S8-04 | S8（AC3） | 重做 S8-01（`student01` 第 1 位、`student02` 第 2 位候補），check-out 後將 `waitlist_entries.held_until` 調整為已過期（模擬超過 10 分鐘），重載 `student01` 與 `student02` 首頁 | `student01` 看到「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 的頁面出現保留提示 | `student01` 顯示「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 頁即時出現「排球場的名額保留給你」並於排球場卡片顯示保留中 | Pass | 彭權毅 / 2026-12-12 | [學生1過期通知](evidence/s8/s8-04-student1-expired.jpg)、[學生2遞補保留](evidence/s8/s8-04-student2-held.jpg) |
+| S8-05 | S8 + S9 | 重做 S8-01，讓 `student01` 與 `student02` 加入候補後，使 `student01` 當天完成 3 次 check-in／check-out，再為排球場原場內學生 check-out | `student01` 被移出候補並看到「你今天已 check-in 3 次，已移出排球場的候補。」；名額保留給 `student02` | `student01` 被移出候補並顯示「你今天已 check-in 3 次，已移出排球場的候補。」；排球場名額自動保留給 `student02` | Pass | 彭權毅 / 2026-12-12 | [學生1達上限跳過](evidence/s8/s8-05-student1-skipped.jpg)、[學生2取得保留](evidence/s8/s8-05-student2-held.jpg) |
 
 ## S9 每日 check-in 上限 (FP-56)
 
