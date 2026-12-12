@@ -156,13 +156,13 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 ## S22 / FP-72 驗收測試紀錄 (FP-75, FP-77) — 2026-12-12
 
-在 Draft PR #24（`feature/FP-72-staff-stay-and-reports` commit `b80d073`）本機獨立執行：`npm test` 51/51 通過（含 `test/staff-stay-reports.test.js`），並於 Google Chrome 實測。
+在 Draft PR #24（`feature/FP-72-staff-stay-and-reports` commit `04ecf78`）本機獨立執行：`npm test` 75/75 通過（含 `test/staff-stay-reports.test.js`），並於 Google Chrome 實測。
 
 | Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S22-01 | S22 / FP-72 (FP-75) | 幫 `student01` check-in 並將入場時間調至 150 分鐘前，檢視 `/staff` 在場名單 | 顯示已停留時長（超過 120 分鐘顯示逾時提醒標籤） | `/staff` 顯示「2 小時 30 分」與逾時提醒標籤 | Pass | 彭權毅 / 2026-12-12 | [逾時停留提醒](evidence/s22/s22-01-overstay-alert.jpg) |
-| S22-02 | S22 / FP-72 (FP-75) | 檢視 `/staff/reports` 場地/狀態篩選、狀態流轉（待處理→處理中→已解決）、處理備註與照片 Lightbox | 篩選、備註儲存、計數與權限控管皆正常 | `/staff/reports` 篩選與處理表單渲染正常；`test/staff-stay-reports.test.js` 全數通過 | Pass | 彭權毅 / 2026-12-12 | [櫃台回報篩選與處理](evidence/s22/s22-02-staff-reports-triage.jpg) |
-| S22-03 | S22 / FP-72 (FP-77) | 學生送出回報後在 `/reports` 檢視「我的回報進度」與櫃台補充說明 | 學生可看到自己送出的回報進度與櫃台備註，看不到他人回報 | `/reports` 顯示學生自己送出的「臥推椅靠背插銷卡住」進度卡片；隔離與合併進度由自動化測試驗證通過 | Pass | 彭權毅 / 2026-12-12 | [學生我的回報進度](evidence/s22/s22-03-student-progress.jpg) |
+| S22-02 | S22 / FP-72 (FP-75) | 檢視 `/staff/reports`，將回報 #1 狀態改為「處理中」並填寫處理備註「已派員檢修臥推椅插銷，預計今日內完成」後儲存 | 卡片顯示狀態「處理中」與已儲存的「目前處理備註」，統計欄「處理中」為 1 | 儲存後回報 #1 卡片顯示「處理中」與「目前處理備註：已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [櫃台處理中與備註](evidence/s22/s22-02-staff-reports-triage.jpg) |
+| S22-03 | S22 / FP-72 (FP-77) | 以 `student01` 登入開啟 `/reports` 捲動至「我的回報進度」 | 顯示自己送出的回報狀態為「處理中」並列出「櫃台補充說明」 | 學生頁「我的回報進度」即時顯示「臥推椅靠背插銷卡住」、狀態「處理中」與櫃台補充說明「已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [學生查看處理中與補充說明](evidence/s22/s22-03-student-progress.jpg) |
 
 ## 重測紀錄 (Retests)
 
