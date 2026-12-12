@@ -110,6 +110,15 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 | S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
+## S24 / FP-84 驗收測試紀錄 (FP-87, FP-95) — 2026-12-12
+
+在 Draft PR #26（`feature/FP-84-closing-and-maintenance` commit `b09faa6`）本機獨立執行：`npm test` 51/51 通過（含 `test/closing-maintenance.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S24-01 | S24 / FP-84 (FP-87) | 驗證閉館清場（開始閉館清場、逐一確認已離場、全數離場顯示完成）與維修定時降容到期自動恢復 | 閉館清場流程與定時降容/到期自動恢復皆正常，未登入 302、學生 403 | `test/closing-maintenance.test.js` 與完整 `npm test` 51/51 全數通過 | Pass | 彭權毅 / 2026-12-12 | `test/closing-maintenance.test.js` |
+| S24-02 | S24 / FP-84 (FP-95) | 開啟 `/staff` 確認整合為 `#venue-status`（「變更場地狀態」）三模式互斥切換（正常開放 / 停止開放 / 維修縮減） | 舊分開區塊已整合為單一互斥三模式控制；切換停止開放自動清除臨時容量，切回正常開放恢復原容量 | `/staff` 顯示 `#venue-status`「變更場地狀態」三模式控制；互斥切換與自動清除由 `test/closing-maintenance.test.js` 與畫面驗證通過 | Pass | 彭權毅 / 2026-12-12 | [整合三模式場地狀態](evidence/s24/s24-01-unified-status.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
