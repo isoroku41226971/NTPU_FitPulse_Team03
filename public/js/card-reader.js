@@ -1,4 +1,4 @@
-// Subscribe to local Windows PC/SC smart card reader events on /kiosk and /card
+// Subscribe to local Windows PC/SC smart card reader events on /kiosk
 // (EZ100PU chip card insertion, mute warning, and reload-bounce protection).
 (function () {
   const statusEl = document.getElementById('reader-status');
@@ -66,15 +66,6 @@
     }
 
     if (data.event === 'card_inserted' && data.cardUid) {
-      if (role === 'student') {
-        const input = document.getElementById('card-uid');
-        if (input && (!data.initial || !input.value.trim())) {
-          input.value = data.cardUid;
-        }
-        setStatus('card_inserted', `💳 已讀取本機晶片卡（${data.cardType || 'CHIP'}：${data.cardUid}），請按「儲存卡片綁定」完成綁定。`);
-        return;
-      }
-
       if (role === 'kiosk') {
         const kioskRoot = document.querySelector('[data-kiosk-root]');
         const activeZone = kioskRoot ? (kioskRoot.dataset.activeZone || 'checkin') : 'checkin';

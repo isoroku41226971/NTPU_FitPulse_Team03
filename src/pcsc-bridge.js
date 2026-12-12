@@ -1,6 +1,7 @@
 // Local Windows PC/SC bridge (FP-97 / S26): streams hardware reader state changes
-// (no_reader, ready, card_mute, card_inserted, card_removed) to /kiosk and /card
-// over SSE. Only spawns the PowerShell winscard watcher while clients are listening.
+// (no_reader, ready, card_mute, card_inserted, card_removed) to /kiosk over SSE.
+// Kiosk accounts only: the events carry card numbers, and the reader sits on the
+// kiosk machine, so a student's own device has no use for them. Only spawns the PowerShell winscard watcher while clients are listening.
 const path = require('path');
 const { spawn } = require('child_process');
 const express = require('express');
@@ -91,7 +92,7 @@ const cardReaderRouter = express.Router();
 
 cardReaderRouter.get('/events', (req, res) => {
   if (!req.user) return res.sendStatus(401);
-  if (!['kiosk', 'student'].includes(req.user.role)) return res.sendStatus(403);
+  if (req.user.role !== 'kiosk') return res.sendStatus(403);
 
   clearStopTimer();
   res.writeHead(200, {

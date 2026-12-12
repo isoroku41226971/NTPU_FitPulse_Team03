@@ -25,12 +25,11 @@
 
 <section class="card-bind-section" aria-labelledby="card-bind-title">
   <h2 id="card-bind-title"><%= card ? '更換綁定卡片' : '新增卡片綁定' %></h2>
-  <div id="reader-status" class="reader-status muted" data-reader-role="student" data-state="idle" role="status">正在檢查本機讀卡機…</div>
   <form class="report-form" method="post" action="/card/bind">
     <div class="field">
       <label for="card-uid">卡片內碼 / 卡號（4–32 碼英數字）</label>
       <input id="card-uid" name="card_uid" type="text" autocomplete="off" value="<%= cardInput %>" placeholder="將游標放在此欄後嗶卡，或輸入測試卡號（例：TESTCARD01）" required autofocus>
-      <p class="lead">支援免驅動 USB 讀卡機直接嗶卡（自動送出 Enter），也可手動輸入 4–32 碼英數字測試。每張卡同時僅能綁定一位學生。</p>
+      <p class="lead">請輸入卡片內碼，或將游標放在此欄後用免驅動 USB 讀卡機嗶卡（自動送出 Enter）。也可以到學生登記站的「現場綁定卡片」用讀卡機綁定。每張卡同時僅能綁定一位學生。</p>
     </div>
     <div>
       <button type="submit" class="btn">儲存卡片綁定</button>
@@ -38,5 +37,4 @@
   </form>
 </section>
 
-<script src="/js/card-reader.js" defer></script>
 <%- include('partials/footer') %>

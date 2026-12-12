@@ -222,9 +222,11 @@ test('FP-97: kiosk supports card mode, account mode, and verified on-site card b
 });
 
 test('FP-97: PC/SC reader SSE endpoint restricts access and streams card events with initial replay guard', async () => {
-  // Guest gets 401, staff gets 403
+  // Guest gets 401; staff and students get 403. The events carry card numbers, so only
+  // the kiosk itself may listen.
   assert.equal((await request('/card-reader/events')).status, 401);
   assert.equal((await request('/card-reader/events', staffCookie)).status, 403);
+  assert.equal((await request('/card-reader/events', student1Cookie)).status, 403);
 
   async function openReaderStream(cookie) {
     const controller = new AbortController();
@@ -289,14 +291,14 @@ test('FP-97: PC/SC reader SSE endpoint restricts access and streams card events 
     assert.equal(insertedMsg.initial, false);
 
     // Newly opened stream after redirect gets initial: true so it does not auto-submit again
-    const studentStream = await openReaderStream(student1Cookie);
+    const secondStream = await openReaderStream(kioskCookie);
     try {
-      const replay = await studentStream.next();
+      const replay = await secondStream.next();
       assert.equal(replay.event, 'card_inserted');
       assert.equal(replay.cardUid, 'NHI123456ABCDEF');
       assert.equal(replay.initial, true);
     } finally {
-      studentStream.close();
+      secondStream.close();
     }
   } finally {
     kioskStream.close();
