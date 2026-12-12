@@ -82,9 +82,37 @@
     changed.hidden = !venue.availability_changed_label;
     changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';
     card.dataset.canEnter = String(venue.canEnter);
+    // Waitlist (FP-51): the length is public; the join button shows only when the
+    // venue is full and this student is not already waiting for it.
+    card.querySelector('.waitlist-count').textContent = venue.waitlist_count;
+    const join = card.querySelector('.waitlist-join');
+    if (join) join.hidden = !venue.canJoinWaitlist || !card.querySelector('.waitlist-mine').hidden;
     const announcement = card.querySelector('.venue-announcement');
     announcement.dataset.expiresAt = venue.announcement_expires_at || '';
     announcement.textContent = venue.announcement || '';
+  }
+
+  // A logged-in student's own queue positions are not in the public message, so ask
+  // for them after each update (someone ahead may have left the queue).
+  const isStudent = document.querySelector('.venue-dashboard').dataset.student === 'true';
+  let latestVenues = [];
+  async function refreshMyWaitlist() {
+    if (!isStudent) return;
+    try {
+      const response = await fetch('/waitlist/mine', { headers: { Accept: 'application/json' } });
+      if (!response.ok) return;
+      const { entries } = await response.json();
+      for (const card of cards) {
+        const entry = entries.find(e => String(e.venue_id) === card.dataset.venueId);
+        const mine = card.querySelector('.waitlist-mine');
+        mine.hidden = !entry;
+        if (entry) mine.querySelector('.waitlist-position').textContent = entry.position;
+        const venue = latestVenues.find(v => String(v.venue_id) === card.dataset.venueId);
+        if (venue) card.querySelector('.waitlist-join').hidden = !venue.canJoinWaitlist || Boolean(entry);
+      }
+    } catch {
+      // Keep the last positions; the next update tries again.
+    }
   }
 
   if (!('EventSource' in window)) {
@@ -100,7 +128,9 @@
   };
   source.onmessage = event => {
     const data = JSON.parse(event.data);
+    latestVenues = data.venues;
     data.venues.forEach(updateCard);
+    refreshMyWaitlist();
     document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
     applyFilter();
     updateAnnouncementVisibility();

@@ -35,6 +35,44 @@
 
 <%- include('venue-settings') %>
 
+<section id="recent-venue-logs" class="venue-logs-summary" aria-labelledby="recent-venue-logs-title">
+  <div class="venue-logs-header">
+    <div>
+      <h2 id="recent-venue-logs-title">近期場地設定變更紀錄</h2>
+      <p class="muted">顯示最新 5 筆容量、開放狀態與場地公告異動。</p>
+    </div>
+    <a class="btn" href="/staff/venue-logs">查看全部變更紀錄</a>
+  </div>
+  <% if (recentVenueLogs.length === 0) { %>
+    <p class="muted">尚無場地設定變更紀錄。</p>
+  <% } else { %>
+    <div class="report-table-wrapper" role="region" aria-label="近期場地設定變更紀錄" tabindex="0">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th scope="col">時間</th>
+            <th scope="col">場地</th>
+            <th scope="col">項目</th>
+            <th scope="col">變更內容</th>
+            <th scope="col">操作人員</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (const log of recentVenueLogs) { %>
+            <tr data-log-id="<%= log.log_id %>">
+              <th><%= log.changed_at_label %></th>
+              <td><%= log.venue_name %></td>
+              <td><span class="log-type-badge" data-type="<%= log.setting_type %>"><%= log.setting_type_label %></span></td>
+              <td><%= log.action %>：<%= log.previous_value %> → <%= log.new_value %></td>
+              <td><%= log.actor_label %></td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</section>
+
 <p class="muted">本系統所有資料皆為虛構的示範資料。</p>
 
 <%- include('../partials/footer') %>

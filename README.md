@@ -64,6 +64,7 @@ src/
   visits.js   check-in / check-out (visits + venues.current_count in one transaction)
   staff.js    front-desk routes under /staff
   live.js     live dashboard updates (GET /events, Server-Sent Events)
+  waitlist.js student waitlist (join, cancel, queue position) and the dashboard page
   auth.js     login/logout sessions and the staff-only check
 views/        EJS pages (partials/ holds the shared header and footer)
 public/       static files (css/, js/dashboard.js)
@@ -91,6 +92,14 @@ refused when the venue is full (the student should join the waitlist) or when th
 already inside a venue. Each check-in inserts a `visits` row and adds 1 to
 `venues.current_count` in one transaction; `checkIn()` and `listOpenVisits()` live in `src/visits.js`.
 
+## Daily check-in limit (S9)
+
+Each student can be checked in at most 3 times per day, across all venues (`DAILY_CHECK_IN_LIMIT`
+in `src/visits.js`). `checkIn()` counts the student's visits whose `checked_in_at` is today
+(server local date) inside the check-in transaction; a 4th attempt returns `daily-limit` and the
+front desk shows the reason. Checking out does not give a check-in back; the count starts again
+the next day. Run `node --test test/daily-limit.test.js` for these rules.
+
 ## Staff check-out (S4 / FP-7, FP-21)
 
 On `/staff`, press Check-out beside the student's current visit. The staff-only
@@ -109,6 +118,18 @@ when two front desks take the last place at the same moment, one succeeds and th
 told the venue is full; this also holds for a temporary capacity. `test/concurrency.test.js`
 runs check-ins in parallel from separate database connections (worker threads) to prove it;
 replacing `.immediate` with an ordinary transaction makes those tests fail.
+
+## Waitlist (S7 / FP-10, FP-51)
+
+A logged-in student sees **加入候補** on a venue card when that venue is open and full
+(the temporary capacity counts). After joining, the card shows **你排第 N 位** and a
+**取消候補** button; everyone sees the waitlist length (**候補 N 人**). Joining is refused,
+with the reason, when the venue still has room, is closed, the student is already inside
+it, or is already in its queue. A student may wait for several venues. When staff check
+a waiting student in, that entry ends. Routes (students only): `POST /waitlist`,
+`POST /waitlist/cancel` (both take `venue_id`) and `GET /waitlist/mine` (JSON positions,
+used by the dashboard script after each live update). Rows live in `waitlist_entries`;
+the `held` status and `held_until` column are reserved for S8. Tests: `test/waitlist.test.js`.
 
 ## Live dashboard updates (FP-23)
 
