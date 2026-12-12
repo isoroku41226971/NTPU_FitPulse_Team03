@@ -950,7 +950,6 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
 .venue-status-badge[data-mode="reduced"] { background: #fef3c7; color: #92400e; }
 .venue-status-badge[data-mode="closed"] { background: #e2e8f0; color: #334155; }
 .venue-status-badge[data-mode="maintenance"] { background: #ede9fe; color: #5b358c; }
-.venue-card { border-top-color: #d6dde4; }
 .venue-card[hidden] { display: none; }
 .venue-card .crowd-status { color: #374151; }
 .venue-card[data-venue-status="closed"] {
