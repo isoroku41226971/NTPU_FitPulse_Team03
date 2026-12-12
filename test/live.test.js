@@ -5,6 +5,7 @@ process.env.DB_PATH = ':memory:';
 const app = require('../src/app');
 const { db } = require('../src/db');
 const { checkIn, checkOut } = require('../src/visits');
+const { setVenueStatus } = require('../src/venues');
 const { notifyVenuesChanged } = require('../src/live');
 
 let server;
@@ -75,6 +76,26 @@ async function openStream() {
 }
 
 const weights = message => message.venues.find(v => v.venue_id === 1);
+
+test('FP-96: an open SSE connection receives the closure and automatic reopening with matching bulletins', async () => {
+  const stream = await openStream();
+  try {
+    await stream.next();
+    const until = Date.now() + 850;
+    setVenueStatus(1, { mode: 'closed', closedReason: '維護中', reason: '器材檢查', until });
+    notifyVenuesChanged();
+    const stopped = await stream.next();
+    assert.equal(weights(stopped).canEnter, false);
+    assert.equal(weights(stopped).display_status, 'maintenance');
+    assert.equal(stopped.bulletins.find(item => item.kind === 'closure').endsAt, until);
+    const reopened = await stream.next(2000);
+    assert.equal(weights(reopened).canEnter, true);
+    assert.ok(!reopened.bulletins.some(item => item.kind === 'closure'));
+  } finally {
+    stream.close();
+    setVenueStatus(1, { mode: 'open' });
+  }
+});
 
 test('GET /events works without login and first sends all four venues', async () => {
   const stream = await openStream();

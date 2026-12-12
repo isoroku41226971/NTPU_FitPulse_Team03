@@ -26,20 +26,56 @@
   </p>
 </section>
 
-<h2 id="availability">場地開放狀態</h2>
-<% for (const venue of venues) { %>
-  <form method="post" action="/staff/venues/<%= venue.venue_id %>/availability">
-    <label for="availability-<%= venue.venue_id %>"><%= venue.name %></label>
-    <select id="availability-<%= venue.venue_id %>" name="availability">
-      <% for (const option of availabilityOptions) { %>
-        <option <%= option === venue.availability ? 'selected' : '' %>><%= option %></option>
-      <% } %>
-    </select>
-    <button type="submit" aria-label="儲存<%= venue.name %>開放狀態">儲存</button>
-  </form>
-<% } %>
-
 <%- include('venue-settings') %>
+
+<section id="closing-clearance" class="closing-clearance" aria-labelledby="closing-clearance-title">
+  <div class="closing-clearance-header">
+    <div>
+      <h2 id="closing-clearance-title">閉館／暫停開放清場確認</h2>
+      <p class="muted">閉館或場地暫停開放時，系統自動列出尚未離場名單，供櫃台逐一確認已離場。</p>
+    </div>
+    <form method="post" action="/staff/closing/start">
+      <button type="submit" class="btn">開始閉館清場</button>
+    </form>
+  </div>
+  <% if (clearanceVisits.length > 0) { %>
+    <div class="notice clearance-banner" role="status">
+      目前共有 <strong><%= clearanceVisits.length %></strong> 位學生位於已暫停開放的場地內，請逐一確認離場。
+    </div>
+    <div class="report-table-wrapper" role="region" aria-label="未離場清場確認名單" tabindex="0">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th scope="col">學生</th>
+            <th scope="col">場地</th>
+            <th scope="col">Check-in 時間</th>
+            <th scope="col">確認清場</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% for (const visit of clearanceVisits) { %>
+            <tr data-clearance-visit-id="<%= visit.visit_id %>">
+              <td><%= visit.display_name %>（<%= visit.username %>）</td>
+              <td><%= visit.venue_name %></td>
+              <td><%= visit.checked_in_at %></td>
+              <td>
+                <form method="post" action="/staff/check-out">
+                  <input type="hidden" name="visit_id" value="<%= visit.visit_id %>">
+                  <input type="hidden" name="return_to" value="clearance">
+                  <button type="submit" class="btn" aria-label="確認 <%= visit.username %> 已離場">確認已離場</button>
+                </form>
+              </td>
+            </tr>
+          <% } %>
+        </tbody>
+      </table>
+    </div>
+  <% } else if (clearanceMode || hasClosedVenues) { %>
+    <p class="notice notice-success" role="status">所有暫停開放場地已完成清場確認（0 人在場）。</p>
+  <% } else { %>
+    <p class="muted">目前所有場地皆為開放中，尚無須清場的暫停開放場地。</p>
+  <% } %>
+</section>
 
 <section id="recent-venue-logs" class="venue-logs-summary" aria-labelledby="recent-venue-logs-title">
   <div class="venue-logs-header">
@@ -81,4 +117,5 @@
 
 <p class="muted">本系統所有資料皆為虛構的示範資料。</p>
 
+<script src="/js/staff-venue-status.js" defer></script>
 <%- include('../partials/footer') %>

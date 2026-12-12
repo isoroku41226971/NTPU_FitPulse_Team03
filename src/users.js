@@ -5,6 +5,7 @@ const { db } = require('./db');
 
 const STUDENT_PASSWORD = 'student-demo';
 const STAFF_PASSWORD = 'staff-demo';
+const KIOSK_PASSWORD = 'kiosk-demo';
 
 const DEMO_USERS = [
   ...['01', '02', '03', '04', '05', '06'].map(n => ({
@@ -16,6 +17,10 @@ const DEMO_USERS = [
   })),
   { username: 'staff01', displayName: '櫃台人員 01', role: 'staff', password: STAFF_PASSWORD },
   { username: 'staff02', displayName: '櫃台人員 02', role: 'staff', password: STAFF_PASSWORD },
+];
+
+const DEMO_KIOSKS = [
+  { username: 'kiosk01', displayName: '學生登記站 01', password: KIOSK_PASSWORD },
 ];
 
 // Stored format: "scrypt$<salt hex>$<hash hex>".
@@ -42,6 +47,10 @@ function seedDemoUsers() {
   const backfill = db.prepare(`
     UPDATE users SET student_number = ? WHERE username = ? AND role = 'student' AND student_number IS NULL
   `);
+  const kioskExists = db.prepare('SELECT 1 FROM kiosk_accounts WHERE username = ?');
+  const insertKiosk = db.prepare(
+    'INSERT INTO kiosk_accounts (username, display_name, password_hash) VALUES (?, ?, ?)'
+  );
   db.transaction(() => {
     for (const user of DEMO_USERS) {
       if (!exists.get(user.username)) {
@@ -50,12 +59,23 @@ function seedDemoUsers() {
         backfill.run(user.studentNumber, user.username);
       }
     }
+    for (const kiosk of DEMO_KIOSKS) {
+      if (!kioskExists.get(kiosk.username)) {
+        insertKiosk.run(kiosk.username, kiosk.displayName, hashPassword(kiosk.password));
+      }
+    }
   }).immediate();
 }
 
 function findUserByUsername(username) {
   return db
     .prepare('SELECT user_id, username, display_name, role, password_hash FROM users WHERE username = ?')
+    .get(username);
+}
+
+function findKioskByUsername(username) {
+  return db
+    .prepare("SELECT kiosk_id, username, display_name, 'kiosk' AS role, password_hash FROM kiosk_accounts WHERE username = ?")
     .get(username);
 }
 
@@ -72,13 +92,25 @@ function authenticate(username, password) {
   return publicUser;
 }
 
+function authenticateKiosk(username, password) {
+  const kiosk = findKioskByUsername(username);
+  const ok = verifyPassword(password, kiosk ? kiosk.password_hash : DUMMY_HASH);
+  if (!kiosk || !ok) return undefined;
+  const { password_hash, ...publicKiosk } = kiosk;
+  return publicKiosk;
+}
+
 module.exports = {
   DEMO_USERS,
+  DEMO_KIOSKS,
   STUDENT_PASSWORD,
   STAFF_PASSWORD,
+  KIOSK_PASSWORD,
   hashPassword,
   verifyPassword,
   seedDemoUsers,
   findUserByUsername,
+  findKioskByUsername,
   authenticate,
+  authenticateKiosk,
 };
