@@ -64,7 +64,9 @@ src/
   visits.js   check-in / check-out (visits + venues.current_count in one transaction)
   staff.js    front-desk routes under /staff
   live.js     live dashboard updates (GET /events, Server-Sent Events)
-  waitlist.js student waitlist (join, cancel, queue position) and the dashboard page
+  waitlist.js student waitlist (join, cancel, queue position, notices) and the dashboard page
+  holds.js    held places for the first student in line (S8)
+  fair-use.js daily check-in count shared by check-in, waitlist and holds (S9)
   auth.js     login/logout sessions and the staff-only check
 views/        EJS pages (partials/ holds the shared header and footer)
 public/       static files (css/, js/dashboard.js)
@@ -128,8 +130,22 @@ with the reason, when the venue still has room, is closed, the student is alread
 it, or is already in its queue. A student may wait for several venues. When staff check
 a waiting student in, that entry ends. Routes (students only): `POST /waitlist`,
 `POST /waitlist/cancel` (both take `venue_id`) and `GET /waitlist/mine` (JSON positions,
-used by the dashboard script after each live update). Rows live in `waitlist_entries`;
-the `held` status and `held_until` column are reserved for S8. Tests: `test/waitlist.test.js`.
+used by the dashboard script after each live update). Rows live in `waitlist_entries`.
+Tests: `test/waitlist.test.js`.
+
+## Held places (S8 / FP-11, FP-53)
+
+When a place frees up (check-out, a higher temporary capacity, or a venue opening again),
+it is held for the first student in line for 10 minutes. That student sees
+**排球場的名額保留給你，請在 HH:MM 前到櫃台 check-in** at the top of the dashboard and on
+the venue card; everyone else sees **1 個名額保留給候補中** and the venue counts as full.
+The front desk cannot check anyone else in to a held place and is told who it is held for
+and until when. After 10 minutes the hold passes to the next student (the first one is
+told it expired); with nobody left, the place is free again. A student at the daily limit
+(S9) leaves the queue; a student inside another venue is passed over but keeps their
+position. There is no timer: expiry is checked when a page or the desk is viewed, and in
+tests the clock is replaced (`holds.clock.now`). Code: `src/holds.js`; the daily count is
+shared with S9 in `src/fair-use.js`. Tests: `test/holds.test.js`.
 
 ## Live dashboard updates (FP-23)
 

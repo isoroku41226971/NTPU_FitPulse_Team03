@@ -4,20 +4,42 @@
 (function () {
   const status = document.getElementById('live-status');
   const lastSync = document.getElementById('last-sync');
-  const syncTime = lastSync.querySelector('time');
+  const syncTime = lastSync ? lastSync.querySelector('time') : null;
   const stale = document.getElementById('stale-data');
+  const offlineBanner = document.getElementById('offline-banner');
+  const offlineDetail = document.getElementById('offline-banner-detail');
+  const reconnectBtn = document.getElementById('reconnect-live');
+  const dashboard = document.querySelector('.venue-dashboard');
   const availableOnly = document.getElementById('available-only');
   const empty = document.getElementById('no-available-venues');
   const cards = [...document.querySelectorAll('.venue-card')];
+  const snapshotKey = 'fitpulse:last-valid-venues';
+  let lastValidSnapshot = null;
   const clock = new Intl.DateTimeFormat('zh-TW', {
     timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
 
-  function updateSyncTime() {
-    const now = new Date();
+  function updateSyncTime(ts = Date.now()) {
+    if (!lastSync || !syncTime) return;
+    const now = new Date(ts);
     syncTime.dateTime = now.toISOString();
     syncTime.textContent = clock.format(now);
     lastSync.hidden = false;
+  }
+
+  function saveLastValidSnapshot(data, syncedAt) {
+    lastValidSnapshot = {
+      venues: data.venues,
+      bulletins: Array.isArray(data.bulletins) ? data.bulletins : [],
+      syncedAt,
+    };
+    try {
+      if (typeof localStorage !== 'undefined' && localStorage) {
+        localStorage.setItem(snapshotKey, JSON.stringify(lastValidSnapshot));
+      }
+    } catch {
+      // Storage may be unavailable in private browsing or restricted WebViews.
+    }
   }
 
   function applyFilter() {
@@ -37,11 +59,67 @@
       const expiry = Number(announcement.dataset.expiresAt);
       announcement.hidden = expiry <= now || !announcement.textContent.trim();
       if (!announcement.hidden) nextExpiry = Math.min(nextExpiry, expiry);
+      // S23: an expected reopening time disappears once it has passed.
+      const reopen = card.querySelector('.venue-reopen');
+      const reopenAt = Number(reopen.dataset.reopenAt);
+      reopen.hidden = !reopenAt || reopenAt <= now || !reopen.textContent.trim();
+      if (!reopen.hidden) nextExpiry = Math.min(nextExpiry, reopenAt);
     }
     if (Number.isFinite(nextExpiry)) {
       expiryTimer = setTimeout(updateAnnouncementVisibility, Math.min(nextExpiry - now, 2147483647));
     }
   }
+
+  // S23: favourite venues are kept in this browser and listed first.
+  const grid = document.querySelector('.venue-grid');
+  const favoriteKey = 'fitpulse:favorite-venues';
+  function readFavorites() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(favoriteKey) || '[]');
+      return new Set(Array.isArray(saved) ? saved.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  }
+  let favorites = readFavorites();
+  function saveFavorites() {
+    try { localStorage.setItem(favoriteKey, JSON.stringify([...favorites])); } catch { /* storage unavailable */ }
+  }
+  function applyFavorites() {
+    const ordered = [...cards].sort((a, b) => {
+      const favA = favorites.has(a.dataset.venueId) ? 0 : 1;
+      const favB = favorites.has(b.dataset.venueId) ? 0 : 1;
+      return favA - favB || Number(a.dataset.order) - Number(b.dataset.order);
+    });
+    for (const card of ordered) {
+      const isFavorite = favorites.has(card.dataset.venueId);
+      card.classList.toggle('is-favorite', isFavorite);
+      const button = card.querySelector('.venue-favorite');
+      const name = card.querySelector('h2').textContent;
+      const label = (isFavorite ? '取消收藏' : '收藏') + name;
+      button.hidden = false;
+      button.setAttribute('aria-pressed', String(isFavorite));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.querySelector('span').textContent = isFavorite ? '★' : '☆';
+      grid.appendChild(card);
+    }
+  }
+  grid.addEventListener('click', event => {
+    const button = event.target.closest('.venue-favorite');
+    if (!button) return;
+    const id = button.closest('.venue-card').dataset.venueId;
+    if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+    saveFavorites();
+    applyFavorites();
+    button.focus();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key !== favoriteKey) return;
+    favorites = readFavorites();
+    applyFavorites();
+  });
+  applyFavorites();
 
   document.getElementById('venue-filter').hidden = false;
   availableOnly.addEventListener('change', applyFilter);
@@ -53,6 +131,19 @@
   applyFilter();
   updateSyncTime();
   updateAnnouncementVisibility();
+
+  const venueHours = document.querySelector('.venue-hours');
+  if (venueHours) {
+    document.addEventListener('click', event => {
+      if (venueHours.open && !venueHours.contains(event.target)) venueHours.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && venueHours.open) {
+        venueHours.open = false;
+        venueHours.querySelector('summary')?.focus();
+      }
+    });
+  }
 
   const setStatus = (text, state) => {
     if (!status || status.dataset.state === state) return;
@@ -78,6 +169,9 @@
 
     card.querySelector('.crowd-label').textContent = venue.label;
     card.querySelector('.venue-admission').textContent = venue.admission;
+    const reopen = card.querySelector('.venue-reopen');
+    reopen.dataset.reopenAt = venue.reopen_at || '';
+    reopen.textContent = venue.reopen_label || '';
     const changed = card.querySelector('.venue-changed');
     changed.hidden = !venue.availability_changed_label;
     changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';
@@ -85,6 +179,10 @@
     // Waitlist (FP-51): the length is public; the join button shows only when the
     // venue is full and this student is not already waiting for it.
     card.querySelector('.waitlist-count').textContent = venue.waitlist_count;
+    // Held places (FP-53): everyone sees how many places wait for a waitlisted student.
+    const held = card.querySelector('.venue-held');
+    held.hidden = !venue.held_count;
+    held.textContent = venue.held_label;
     const join = card.querySelector('.waitlist-join');
     if (join) join.hidden = !venue.canJoinWaitlist || !card.querySelector('.waitlist-mine').hidden;
     const announcement = card.querySelector('.venue-announcement');
@@ -92,24 +190,62 @@
     announcement.textContent = venue.announcement || '';
   }
 
+  function resetReconnectButton() {
+    if (!reconnectBtn) return;
+    reconnectBtn.disabled = false;
+    reconnectBtn.textContent = '重新連線';
+  }
+
+  function markDisconnected(customDetail) {
+    clearTimeout(reconnectTimer);
+    if (stale) stale.hidden = false;
+    if (dashboard) dashboard.classList.add('is-stale');
+    if (offlineBanner) offlineBanner.hidden = false;
+    if (offlineDetail) {
+      const syncedLabel = (syncTime && syncTime.textContent) || '尚未同步';
+      offlineDetail.textContent = customDetail
+        || `目前保留最後一次有效人數（最後同步 ${syncedLabel}），請勿視為即時資料。`;
+    }
+    resetReconnectButton();
+    setStatus('○ 連線中斷（資料可能已過期）', 'disconnected');
+  }
+
   // A logged-in student's own queue positions are not in the public message, so ask
   // for them after each update (someone ahead may have left the queue).
   const isStudent = document.querySelector('.venue-dashboard').dataset.student === 'true';
   let latestVenues = [];
+  let holdTimer = null;
+  const noticeBox = document.getElementById('waitlist-notices');
   async function refreshMyWaitlist() {
     if (!isStudent) return;
     try {
       const response = await fetch('/waitlist/mine', { headers: { Accept: 'application/json' } });
       if (!response.ok) return;
-      const { entries } = await response.json();
+      const { entries, notices, now } = await response.json();
       for (const card of cards) {
         const entry = entries.find(e => String(e.venue_id) === card.dataset.venueId);
         const mine = card.querySelector('.waitlist-mine');
         mine.hidden = !entry;
+        const held = entry?.status === 'held';
+        mine.querySelector('.waitlist-queued').hidden = held;
+        mine.querySelector('.waitlist-held').hidden = !held;
         if (entry) mine.querySelector('.waitlist-position').textContent = entry.position;
+        if (held) mine.querySelector('.waitlist-deadline').textContent = entry.held_until_label;
         const venue = latestVenues.find(v => String(v.venue_id) === card.dataset.venueId);
         if (venue) card.querySelector('.waitlist-join').hidden = !venue.canJoinWaitlist || Boolean(entry);
       }
+      // In-app notices (FP-53): a place held for this student, or a hold that ran out.
+      noticeBox.replaceChildren(...notices.map(notice => {
+        const p = document.createElement('p');
+        p.className = 'notice waitlist-notice waitlist-notice-' + notice.kind;
+        p.textContent = notice.text;
+        return p;
+      }));
+      // When a hold's 10 minutes are up, ask again: that request passes the hold on
+      // (design rule 4, no timer on the server) and every dashboard is updated.
+      clearTimeout(holdTimer);
+      const deadlines = entries.filter(e => e.status === 'held').map(e => e.held_until - now);
+      if (deadlines.length) holdTimer = setTimeout(refreshMyWaitlist, Math.max(0, Math.min(...deadlines)) + 1000);
     } catch {
       // Keep the last positions; the next update tries again.
     }
@@ -119,23 +255,72 @@
     setStatus('請重新整理以更新場地資料', 'manual');
     return;
   }
-  // EventSource reconnects by itself (the server asks for a 2 s retry); on every
-  // (re)connect the server first sends the current list, so the page catches up.
-  const source = new EventSource('/events');
-  source.onerror = () => {
-    stale.hidden = false;
-    setStatus('○ 重新連線中…', 'reconnecting');
-  };
-  source.onmessage = event => {
-    const data = JSON.parse(event.data);
-    latestVenues = data.venues;
-    data.venues.forEach(updateCard);
-    refreshMyWaitlist();
-    document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
-    applyFilter();
-    updateAnnouncementVisibility();
-    updateSyncTime();
-    stale.hidden = true;
-    setStatus('● 即時更新中', 'live');
-  };
+
+  let source = null;
+  let reconnectTimer = null;
+
+  // EventSource reconnects automatically on transient drops; manual reconnect lets
+  // users on unstable mobile networks re-establish a stalled stream immediately.
+  function connectLive({ manual = false } = {}) {
+    clearTimeout(reconnectTimer);
+    if (source) {
+      source.onerror = null;
+      source.onmessage = null;
+      source.close();
+      source = null;
+    }
+    if (manual) {
+      if (reconnectBtn) {
+        reconnectBtn.disabled = true;
+        reconnectBtn.textContent = '連線中…';
+      }
+      setStatus('○ 重新連線中…', 'reconnecting');
+      reconnectTimer = setTimeout(() => {
+        markDisconnected('仍無法連線，目前保留最後一次有效人數，請稍後再試。');
+      }, 5000);
+    }
+
+    source = new EventSource('/events');
+    source.onerror = () => {
+      markDisconnected();
+    };
+    source.onmessage = event => {
+      let data;
+      try {
+        data = JSON.parse(event.data);
+      } catch {
+        markDisconnected();
+        return;
+      }
+      if (!data || !Array.isArray(data.venues)) {
+        markDisconnected();
+        return;
+      }
+      clearTimeout(reconnectTimer);
+      const syncedAt = Date.now();
+      latestVenues = data.venues;
+      data.venues.forEach(updateCard);
+      refreshMyWaitlist();
+      saveLastValidSnapshot(data, syncedAt);
+      document.dispatchEvent(new CustomEvent('dashboard-bulletins', { detail: data.bulletins }));
+      applyFilter();
+      updateAnnouncementVisibility();
+      updateSyncTime(syncedAt);
+      if (stale) stale.hidden = true;
+      if (offlineBanner) offlineBanner.hidden = true;
+      if (dashboard) dashboard.classList.remove('is-stale');
+      resetReconnectButton();
+      setStatus('● 即時更新中', 'live');
+    };
+  }
+
+  if (reconnectBtn) {
+    reconnectBtn.addEventListener('click', () => connectLive({ manual: true }));
+  }
+  window.addEventListener('offline', () => markDisconnected());
+  window.addEventListener('online', () => {
+    if (offlineBanner && !offlineBanner.hidden) connectLive({ manual: true });
+  });
+
+  connectLive();
 })();

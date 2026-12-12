@@ -26,7 +26,7 @@
     <select id="venue_id" name="venue_id" required>
       <option value="">請選擇場地</option>
       <% for (const venue of venues) { %>
-        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %>（<%= venue.current_count %> / <%= venue.capacity %> 人<%= venue.current_count >= venue.capacity ? '，已滿' : '' %>）</option>
+        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %>（<%= venue.current_count %> / <%= venue.capacity %> 人<%= venue.current_count >= venue.capacity ? '，已滿' : venue.held_count ? '，' + venue.held_label : '' %>）</option>
       <% } %>
     </select>
   </div>
