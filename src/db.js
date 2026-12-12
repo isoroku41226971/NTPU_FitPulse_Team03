@@ -61,6 +61,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
 `);
 
+// Synthetic analytics history is separate from the live check-in records.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS peak_hour_demo_visits (
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    entered_at TEXT NOT NULL,
+    left_at TEXT NOT NULL CHECK (left_at > entered_at)
+  );
+  CREATE INDEX IF NOT EXISTS peak_hour_demo_visits_venue_time
+    ON peak_hour_demo_visits (venue_id, entered_at, left_at);
+`);
+
 // Upgrade existing FP-5 databases in place, preserving counts and visits.
 if (!db.pragma('table_info(venues)').some(column => column.name === 'availability')) {
   db.exec(`ALTER TABLE venues ADD COLUMN availability TEXT NOT NULL DEFAULT '開放中'
@@ -144,6 +155,42 @@ db.exec(`
     BEGIN
       INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
     END;
+  CREATE TABLE IF NOT EXISTS venue_setting_logs (
+    log_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id       INTEGER NOT NULL REFERENCES venues(venue_id),
+    setting_type   TEXT    NOT NULL CHECK (setting_type IN ('availability', 'capacity', 'announcement')),
+    action         TEXT    NOT NULL,
+    previous_value TEXT    NOT NULL DEFAULT '',
+    new_value      TEXT    NOT NULL DEFAULT '',
+    detail         TEXT    NOT NULL DEFAULT '',
+    changed_by     INTEGER REFERENCES users(user_id),
+    changed_at     INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_time
+    ON venue_setting_logs (changed_at DESC, log_id DESC);
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_venue
+    ON venue_setting_logs (venue_id, setting_type, changed_at DESC);
+`);
+
+// Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.
+// status: 'waiting' (in the queue), 'held' (S8: the freed place is held for this
+// student until held_until), 'done' (checked in), 'cancelled' (left the queue),
+// 'expired' (S8: did not come in time). The queue order is entry_id.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS waitlist_entries (
+    entry_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id   INTEGER NOT NULL REFERENCES venues(venue_id),
+    user_id    INTEGER NOT NULL REFERENCES users(user_id),
+    status     TEXT    NOT NULL DEFAULT 'waiting'
+      CHECK (status IN ('waiting', 'held', 'done', 'cancelled', 'expired')),
+    joined_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    held_until INTEGER,
+    ended_at   TEXT
+  );
+  -- A student can be in a venue's queue only once at a time (design rule, S7).
+  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_per_venue
+    ON waitlist_entries (venue_id, user_id) WHERE status IN ('waiting', 'held');
+  CREATE INDEX IF NOT EXISTS waitlist_queue ON waitlist_entries (venue_id, status, entry_id);
 `);
 
 module.exports = { db, DB_PATH };
