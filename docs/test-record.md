@@ -211,6 +211,15 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S22-02 | S22 / FP-72 (FP-75) | 檢視 `/staff/reports`，將回報 #1 狀態改為「處理中」並填寫處理備註「已派員檢修臥推椅插銷，預計今日內完成」後儲存 | 卡片顯示狀態「處理中」與已儲存的「目前處理備註」，統計欄「處理中」為 1 | 儲存後回報 #1 卡片顯示「處理中」與「目前處理備註：已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [櫃台處理中與備註](evidence/s22/s22-02-staff-reports-triage.jpg) |
 | S22-03 | S22 / FP-72 (FP-77) | 以 `student01` 登入開啟 `/reports` 捲動至「我的回報進度」 | 顯示自己送出的回報狀態為「處理中」並列出「櫃台補充說明」 | 學生頁「我的回報進度」即時顯示「臥推椅靠背插銷卡住」、狀態「處理中」與櫃台補充說明「已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [學生查看處理中與補充說明](evidence/s22/s22-03-student-progress.jpg) |
 
+## S24 / FP-84 驗收測試紀錄 (FP-87, FP-95) — 2026-12-12
+
+在 Draft PR #26（`feature/FP-84-closing-and-maintenance` commit `b09faa6`）本機獨立執行：`npm test` 51/51 通過（含 `test/closing-maintenance.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S24-01 | S24 / FP-84 (FP-87) | 驗證閉館清場（開始閉館清場、逐一確認已離場、全數離場顯示完成）與維修定時降容到期自動恢復 | 閉館清場流程與定時降容/到期自動恢復皆正常，未登入 302、學生 403 | `test/closing-maintenance.test.js` 與完整 `npm test` 51/51 全數通過 | Pass | 彭權毅 / 2026-12-12 | `test/closing-maintenance.test.js` |
+| S24-02 | S24 / FP-84 (FP-95) | 開啟 `/staff` 確認整合為 `#venue-status`（「變更場地狀態」）三模式互斥切換（正常開放 / 停止開放 / 維修縮減） | 舊分開區塊已整合為單一互斥三模式控制；切換停止開放自動清除臨時容量，切回正常開放恢復原容量 | `/staff` 顯示 `#venue-status`「變更場地狀態」三模式控制；互斥切換與自動清除由 `test/closing-maintenance.test.js` 與畫面驗證通過 | Pass | 彭權毅 / 2026-12-12 | [整合三模式場地狀態](evidence/s24/s24-01-unified-status.jpg) |
+
 ## S21 / FP-67 驗收測試紀錄 (FP-69) — 2026-12-12
 
 在 PR #23（`codex/FP-67-staff-workflow` commit `2f2e51a`）本機獨立執行：`npm test` 74/74 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。

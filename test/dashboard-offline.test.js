@@ -110,6 +110,8 @@ function setupDashboardVm() {
   const heldEl = createElement();
   // Expected reopening and favourite pinning (FP-78) are on every card too.
   const reopenEl = createElement();
+  // Closure reason (FP-84) is on every card too.
+  const closureReasonEl = createElement();
   const favoriteEl = createElement({ children: { span: createElement() } });
   const nameEl = createElement();
   nameEl.textContent = '重訓室';
@@ -128,6 +130,7 @@ function setupDashboardVm() {
       '.waitlist-count': waitlistCountEl,
       '.venue-held': heldEl,
       '.venue-reopen': reopenEl,
+      '.venue-closure-reason': closureReasonEl,
       '.venue-favorite': favoriteEl,
       h2: nameEl,
     },

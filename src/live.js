@@ -4,7 +4,7 @@
 // notifyVenuesChanged() pushes the new list to all open connections.
 // Check-in and check-out call notifyVenuesChanged() after their transaction commits.
 const express = require('express');
-const { listVenues } = require('./venues');
+const { listVenues, nextVenueClosureScheduleEvent } = require('./venues');
 const { publicBulletins } = require('./bulletins');
 
 const HEARTBEAT_MS = 25000; // keeps idle connections from being closed by proxies
@@ -12,11 +12,24 @@ const RETRY_MS = 2000; // the browser reconnects 2 s after a dropped connection
 
 const clients = new Set();
 let heartbeat = null;
+let closureTimer = null;
 
 // One SSE message: the whole venue list, including crowd colour and label, so the
 // browser never has to repeat the colour thresholds from src/venues.js.
 function venuesMessage() {
-  return `data: ${JSON.stringify({ venues: listVenues(), bulletins: publicBulletins() })}\n\n`;
+  const now = Date.now();
+  const venues = listVenues(now);
+  const nextClosureEvent = Math.min(
+    nextVenueClosureScheduleEvent(now),
+    ...venues.map(venue => venue.closure_until ?? Infinity),
+    ...venues.map(venue => (venue.reopened_notice_until > now ? venue.reopened_notice_until : Infinity)),
+  );
+  clearTimeout(closureTimer);
+  closureTimer = nextClosureEvent - now < HEARTBEAT_MS
+    ? setTimeout(notifyVenuesChanged, nextClosureEvent - now)
+    : null;
+  closureTimer?.unref();
+  return `data: ${JSON.stringify({ venues, bulletins: publicBulletins(now) })}\n\n`;
 }
 
 function startHeartbeat() {
@@ -30,6 +43,8 @@ function stopHeartbeatIfIdle() {
   if (clients.size === 0 && heartbeat) {
     clearInterval(heartbeat);
     heartbeat = null;
+    clearTimeout(closureTimer);
+    closureTimer = null;
   }
 }
 

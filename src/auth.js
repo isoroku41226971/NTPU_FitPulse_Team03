@@ -2,7 +2,7 @@
 // Sessions live in memory, so everyone has to log in again after a server restart.
 const crypto = require('crypto');
 const express = require('express');
-const { authenticate } = require('./users');
+const { authenticate, authenticateKiosk } = require('./users');
 
 const SESSION_COOKIE = 'sid';
 const COOKIE_OPTIONS = { httpOnly: true, sameSite: 'lax', path: '/' };
@@ -22,7 +22,8 @@ function readCookie(req, name) {
 function startSession(res, user) {
   const sessionId = crypto.randomBytes(32).toString('hex');
   sessions.set(sessionId, {
-    userId: user.user_id,
+    userId: user.user_id ?? null,
+    kioskId: user.kiosk_id ?? null,
     username: user.username,
     name: user.display_name,
     role: user.role,
@@ -40,9 +41,10 @@ function endSession(req) {
 // anything else ("//host", "https://...") is dropped, so the login form cannot
 // send someone to an external site.
 function safeNext(value) {
-  if (typeof value !== 'string' || !(value === '/staff' || value.startsWith('/staff/'))) return undefined;
+  if (typeof value !== 'string') return undefined;
   if (/[\\\u0000-\u001f]/.test(value)) return undefined;
-  return value;
+  if (/^\/(staff|kiosk|card)(\/|\?|$)/.test(value)) return value;
+  return undefined;
 }
 
 // Runs on every request: attaches the logged-in user (or null) to the request and
@@ -68,6 +70,28 @@ function requireStaff(req, res, next) {
   next();
 }
 
+function requireStudent(req, res, next) {
+  if (!req.user) {
+    const target = req.method === 'GET' ? safeNext(req.originalUrl) : undefined;
+    return res.redirect('/login?next=' + encodeURIComponent(target || '/card'));
+  }
+  if (req.user.role !== 'student') {
+    return res.status(403).render('forbidden', { title: '沒有權限' });
+  }
+  next();
+}
+
+function requireKiosk(req, res, next) {
+  if (!req.user) {
+    const target = req.method === 'GET' ? safeNext(req.originalUrl) : undefined;
+    return res.redirect('/login?next=' + encodeURIComponent(target || '/kiosk'));
+  }
+  if (req.user.role !== 'kiosk') {
+    return res.status(403).render('forbidden', { title: '沒有權限' });
+  }
+  next();
+}
+
 const router = express.Router();
 
 function renderLogin(res, { status = 200, error = null, username = '', next = '' } = {}) {
@@ -86,13 +110,19 @@ router.post('/login', (req, res) => {
   if (!username || !password) {
     return renderLogin(res, { status: 400, error: '請輸入帳號和密碼', username, next });
   }
-  const user = authenticate(username, password);
+  const user = authenticate(username, password) || authenticateKiosk(username, password);
   if (!user) {
     return renderLogin(res, { status: 401, error: '帳號或密碼錯誤', username, next });
   }
   endSession(req);
   startSession(res, user);
-  res.redirect(303, user.role === 'staff' ? next || '/staff' : '/');
+  if (user.role === 'staff') {
+    return res.redirect(303, next && next.startsWith('/staff') ? next : '/staff');
+  }
+  if (user.role === 'kiosk') {
+    return res.redirect(303, next && next.startsWith('/kiosk') ? next : '/kiosk');
+  }
+  res.redirect(303, next && next.startsWith('/card') ? next : '/');
 });
 
 router.post('/logout', (req, res) => {
@@ -101,4 +131,12 @@ router.post('/logout', (req, res) => {
   res.redirect(303, '/');
 });
 
-module.exports = { router, loadUser, requireStaff, safeNext, SESSION_COOKIE };
+module.exports = {
+  router,
+  loadUser,
+  requireStaff,
+  requireStudent,
+  requireKiosk,
+  safeNext,
+  SESSION_COOKIE,
+};
