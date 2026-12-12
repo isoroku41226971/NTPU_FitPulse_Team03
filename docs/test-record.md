@@ -110,6 +110,14 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 | S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
+## S25 / FP-90 驗收測試紀錄 (FP-93) — 2026-12-12
+
+在 Draft PR #27（`feature/FP-90-venue-change-log` commit `f84f39d`）本機獨立執行：`npm test` 50/50 通過（含 `test/venue-logs.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
