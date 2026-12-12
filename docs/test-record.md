@@ -110,8 +110,137 @@ message and the dashboard remained 0. No console errors on the success tab.
 
 | S16-05 | S16 / FP-36 | 重訓室有 2 人，設臨時容量 1，切為維護中，櫃台執行一筆 check-out | 維護中且超過臨時上限時既有學生仍能離場 | 離場成功，顯示離場時間，看板即時由 2/1 變為 1/1 | Pass | 陳建捷（jiejie） / 2026-12-11 | [離場](evidence/fp22/s16-05-closed-checkout.jpg)、[看板](evidence/fp22/s16-05-capacity.jpg) |
 
+## S7 / FP-10 驗收測試紀錄 (FP-52) — 2026-12-11
+
+在 PR #17（`feature/FP-51-waitlist-join` commit `86bc3b5`）本機獨立執行：`npm test` 61/61 全數通過（含 `test/waitlist.test.js` 13 項），並於 Google Chrome 實測 `S7-01`–`S7-06`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S7-01 | S7 / FP-10 (FP-52) | 場地仍有空位（排球場 0/12），學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「還有空位，請直接到櫃台 check-in」 | 顯示「排球場還有空位，請直接到櫃台 check-in，不需要候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [未滿拒絕候補](evidence/s7/s7-01-not-full.jpg) |
+| S7-02 | S7 / FP-10 (FP-52) | 場地已滿（排球場 12/12）但狀態為「維護中」，學生 `student01` 送出 `POST /waitlist` | 被拒絕並顯示「暫停入場，不能加入候補」 | 顯示「排球場目前維護中，暫停入場，不能加入候補。」，未新增候補紀錄 | Pass | 彭權毅 / 2026-12-11 | [維護中拒絕候補](evidence/s7/s7-02-closed.jpg) |
+| S7-03 | S7 / FP-10 (FP-52) | 排球場已滿（12/12）且「開放中」，`student01` 與 `student02` 依序點擊「加入候補」；檢視未登入看板 | 依序排第 1 位、第 2 位；所有人的首頁看板顯示「候補 2 人」 | `student01` 顯示「你排第 1 位」、`student02` 顯示「你排第 2 位」；未登入訪客首頁即時顯示「候補 2 人」 | Pass | 彭權毅 / 2026-12-11 | [學生2排第2位](evidence/s7/s7-03-student2-pos2.jpg)、[訪客看板候補2人](evidence/s7/s7-03-guest-count2.jpg) |
+| S7-04 | S7 / FP-10 (FP-52) | `student01` 再次對排球場送出 `POST /waitlist` | 被拒絕並顯示「已經在候補名單中」 | 顯示「你已經在排球場的候補名單中。」，候補人數維持 2 人 | Pass | 彭權毅 / 2026-12-11 | [重複候補拒絕](evidence/s7/s7-04-duplicate.jpg) |
+| S7-05 | S7 / FP-10 (FP-52) | `student01` 點擊「取消候補」，觀察 `student02` 開啟中的首頁（不重新整理） | `student02` 免重新整理即自動遞補為第 1 位 | `student02` 免重新整理即自動更新為「你排第 1 位」且顯示「候補 1 人」 | Pass | 彭權毅 / 2026-12-11 | [免重整遞補第1位](evidence/s7/s7-05-student2-live-pos1.jpg) |
+| S7-06 | S7 / FP-10 (FP-52) | `staff01` 與未登入訪客分別 `POST /waitlist` | 櫃台回傳 `403`；未登入導向 `/login`（302） | `staff01` 回傳 HTTP `403`；未登入訪客回傳 HTTP `302` 並導向 `/login` | Pass | 彭權毅 / 2026-12-11 | `test/waitlist.test.js` + Chrome/HTTP 實測 |
+
+## S8 空位保留給候補第一位 (FP-54) — 2026-12-12
+
+測試案例由作者（陳泓青）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員（彭權毅）於 PR #20（`feature/FP-53-waitlist-holds-po` commit `ccf2561`，`npm test` 90/90 pass，含 `test/holds.test.js` 14/14）實測後填寫。準備：刪除 `data/` 後 `npm start`；一個瀏覽器用 `staff01` / `staff-demo` 開 `/staff`，另一個瀏覽器用學生帳號開首頁。截圖皆包含排球場卡片。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S8-01 | S8（AC1） | 1. 櫃台把排球場臨時容量設為 1，幫「示範學生 02」check-in 到排球場<br>2. `student01` 登入首頁，在排球場按「加入候補」<br>3. 櫃台幫「示範學生 02」check-out，學生頁面不要重新整理 | 學生頁面自動出現「排球場的名額保留給你，請在 HH:MM 前到櫃台 check-in」（HH:MM 是 10 分鐘後）；排球場卡片顯示「1 個名額保留給候補中」、「開放中 · 名額保留給候補」 | 免重新整理，學生頁即時出現「排球場的名額保留給你，請在 20:22 前到櫃台 check-in」；排球場卡片顯示「開放中 · 名額保留給候補」、「0 / 1 人」、「1 個名額保留給候補中」 | Pass | 彭權毅 / 2026-12-12 | [免重整保留名額通知](evidence/s8/s8-01-held-live.jpg) |
+| S8-02 | S8（AC2） | 接 S8-01，櫃台幫「示範學生 03」check-in 到排球場 | 被拒絕，顯示「排球場的空位保留給候補學生示範學生 01，HH:MM 前未報到才會釋出」；人數不變 | 被拒絕並顯示「排球場的空位保留給候補學生示範學生 01，20:22 前未報到才會釋出（0 / 1 人）」，人數維持 0 | Pass | 彭權毅 / 2026-12-12 | [非保留學生遭拒](evidence/s8/s8-02-other-refused.jpg) |
+| S8-03 | S8（AC1） | 接 S8-02，櫃台幫「示範學生 01」check-in 到排球場 | 成功；學生頁面的保留提示自動消失，卡片顯示 1 / 1 人 | 櫃台 check-in 成功；`student01` 首頁的保留提示自動消失，排球場卡片更新為「開放中 · 已滿」、「1 / 1 人」、「候補 0 人」 | Pass | 彭權毅 / 2026-12-12 | [保留學生報到成功](evidence/s8/s8-03-checked-in.jpg) |
+| S8-04 | S8（AC3） | 重做 S8-01（`student01` 第 1 位、`student02` 第 2 位候補），check-out 後將 `waitlist_entries.held_until` 調整為已過期（模擬超過 10 分鐘），重載 `student01` 與 `student02` 首頁 | `student01` 看到「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 的頁面出現保留提示 | `student01` 顯示「排球場保留給你的名額已在 HH:MM 過期，已讓給下一位。」；`student02` 頁即時出現「排球場的名額保留給你」並於排球場卡片顯示保留中 | Pass | 彭權毅 / 2026-12-12 | [學生1過期通知](evidence/s8/s8-04-student1-expired.jpg)、[學生2遞補保留](evidence/s8/s8-04-student2-held.jpg) |
+| S8-05 | S8 + S9 | 重做 S8-01，讓 `student01` 與 `student02` 加入候補後，使 `student01` 當天完成 3 次 check-in／check-out，再為排球場原場內學生 check-out | `student01` 被移出候補並看到「你今天已 check-in 3 次，已移出排球場的候補。」；名額保留給 `student02` | `student01` 被移出候補並顯示「你今天已 check-in 3 次，已移出排球場的候補。」；排球場名額自動保留給 `student02` | Pass | 彭權毅 / 2026-12-12 | [學生1達上限跳過](evidence/s8/s8-05-student1-skipped.jpg)、[學生2取得保留](evidence/s8/s8-05-student2-held.jpg) |
+
+## S9 每日 check-in 上限 (FP-56)
+
+測試案例由作者（梁文智）新增；Actual、Pass/Fail、Tester、Evidence 由作者以外的成員於 `feature/S9-daily-check-in-limit`（`a0aad98`，`npm test` 55/55 pass）實測後填寫。自動測試在 `test/daily-limit.test.js`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S9-01 | S9（AC1） | 1. 刪除 `data/` 後 `npm start`，用 `staff01` / `staff-demo` 登入並打開 `/staff`<br>2. 幫「示範學生 01」check-in 到重訓室，再按 Check-out；重複共 3 次（可換不同場地）<br>3. 第 4 次幫「示範學生 01」check-in | 前 3 次都成功；第 4 次被拒絕，顯示「示範學生 01 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」；「目前場內」沒有新增，首頁人數不變 | 依序於重訓室、羽球場、桌球室成功完成 3 次 check-in 與 check-out；第 4 次嘗試 check-in 到重訓室時回傳 HTTP 409 並顯示「示範學生 01 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」無新增，首頁四場地皆維持 0 人 | Pass | 游竣丞 / 2026-12-12 | [第 4 次遭拒截圖](evidence/s9/s9-01-fourth-rejected.png) |
+| S9-02 | S9（AC1） | 1. 接 S9-01，幫「示範學生 02」check-in 到重訓室 | 成功（上限是每位學生各自計算） | 成功，顯示「已為 示範學生 02（student02）check-in 到重訓室」，重訓室更新為 `1 / 30 人`、「目前場內（1 人）」新增示範學生 02 | Pass | 游竣丞 / 2026-12-12 | [其他學生正常入場截圖](evidence/s9/s9-02-other-student-ok.png) |
+| S9-03 | S9（AC3） | 1. 重新開始（刪除 `data/`）。幫「示範學生 03」check-in、check-out 兩次<br>2. 第 3 次 check-in 後按 Check-out<br>3. 再幫「示範學生 03」check-in | 第 3 步被拒絕並顯示已達每日上限 3 次（check-out 不會退回次數） | 全新空資料庫下「示範學生 03」於重訓室完成 3 次 check-in 與 check-out；第 4 次 check-in 到羽球場回傳 HTTP 409 並顯示「示範學生 03 今天已 check-in 3 次，已達每日上限 3 次，明天才能再 check-in」，「目前場內（0 人）」 | Pass | 游竣丞 / 2026-12-12 | [check-out 不退回次數截圖](evidence/s9/s9-03-checkout-no-refund.png) |
+| S9-04 | S9（AC2） | 1. 接 S9-01，停止伺服器，執行<br>`node -e "const {db}=require('./src/db'); db.prepare(\"UPDATE visits SET checked_in_at = datetime(checked_in_at, '-1 day'), checked_out_at = datetime(checked_out_at, '-1 day')\").run()"`<br>把所有紀錄改成昨天，再 `npm start`<br>2. 幫「示範學生 01」check-in | 成功（隔天重新計算）；之後當天仍然最多 3 次 | 將所有 `visits` 紀錄改為前一天並重啟伺服器後，「示範學生 01」成功 check-in 到重訓室（顯示「已為 示範學生 01（student01）check-in 到重訓室」）；接續再完成 2 次 check-in／check-out 達 3 次後，第 4 次嘗試 check-in 再次回傳 HTTP 409 並顯示達每日上限 3 次 | Pass | 游竣丞 / 2026-12-12 | [隔天重置成功入場截圖](evidence/s9/s9-04-next-day-reset.png) |
+
+## S10 / FP-13 驗收測試紀錄 (FP-58) — 2026-12-12
+
+在 PR #22（`codex/FP-57-peak-hours` commit `02b4f5c`）本機獨立執行：`npm test` 50/50 全數通過（含 `test/peak-hours.test.js` 2/2），並於 Google Chrome 實測 `S10-01`–`S10-05`。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S10-01 | S10 / FP-13 (FP-58) | 空資料庫下以 staff 開啟 `/staff/peak-hours`；再分別以未登入與學生存取 `/staff/peak-hours` | Staff 看到「目前沒有這個場地的人潮歷史資料。」；未登入導向 `/login`（302）；學生回傳 403 | Staff 顯示「目前沒有這個場地的人潮歷史資料。」；未登入回傳 HTTP 302；學生回傳 HTTP 403 | Pass | 彭權毅 / 2026-12-12 | [空狀態畫面](evidence/s10/s10-01-empty-state.jpg) |
+| S10-02 | S10 / FP-13 (FP-58) | 執行 `node scripts/seed-peak-hours.js` 後重載 `/staff/peak-hours`，依序切換 4 個場地 | 4 個場地皆顯示「Demo data · 虛構示範資料」，週一至週日 × 00:00–23:00 共 168 格 | 種子寫入 11,614 筆四週虛構資料；4 個場地皆顯示「Demo data · 虛構示範資料」且各自包含完整 168 格 | Pass | 彭權毅 / 2026-12-12 | [重訓室尖峰人潮圖](evidence/s10/s10-02-seeded-weights.jpg) |
+| S10-03 | S10 / FP-13 (FP-58) | 執行 `node --test test/peak-hours.test.js` | 固定案例（週一 17:30–18:30 一人、下週一 18:00–19:00 一人）17:00 平均 0.25、18:00 平均 0.75、19:00 為 0，測試全數通過 | `test/peak-hours.test.js` 2/2 通過（`pass 2, fail 0`），完整 `npm test` 50/50 通過 | Pass | 彭權毅 / 2026-12-12 | `node --test test/peak-hours.test.js` |
+| S10-04 | S10 / FP-13 (FP-58) | 同日再次執行 `node scripts/seed-peak-hours.js`，比對圖表數值與即時場地人數/visits | 重複執行具冪等性（數值一致），不影響公開看板人數與真實 `visits` | 再次執行仍為 11,614 筆且圖表數值完全一致；`venues.current_count` 維持 `[0,0,0,0]`、`visits` 為 0 | Pass | 彭權毅 / 2026-12-12 | `scripts/seed-peak-hours.js` 重複執行實測 |
+| S10-05 | S10 / FP-13 (FP-58) | 以 375px 手機寬度開啟 `/staff/peak-hours?venue=1` | 場地選單與查看按鈕可操作，表格區域可水平捲動，整頁無水平溢出 | 375px 寬度下 `documentElement.scrollWidth <= innerWidth`（無整頁溢出），表格容器可水平捲動且選單可操作 | Pass | 彭權毅 / 2026-12-12 | [375px 手機畫面](evidence/s10/s10-05-mobile.jpg) |
+
+## S25 / FP-90 驗收測試紀錄 (FP-93) — 2026-12-12
+
+在 Draft PR #27（`feature/FP-90-venue-change-log` commit `f84f39d`）本機獨立執行：`npm test` 50/50 通過（含 `test/venue-logs.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S25-01 | S25 / FP-90 (FP-93) | 未登入與學生存取 `/staff/venue-logs`；Staff 修改開放狀態與臨時容量後檢視 `/staff` 與 `/staff/venue-logs`，並執行 `test/venue-logs.test.js` | 未登入 302、學生 403；紀錄含台灣時間、場地、設定類型、操作前後值與操作人；無效篩選回傳 400 | 未登入回傳 HTTP 302、學生回傳 HTTP 403；`/staff/venue-logs` 完整列出重訓室切「維護中」與羽球場臨時容量 12 變更紀錄；無效篩選回傳 400 由 `test/venue-logs.test.js`（50/50）驗證通過 | Pass | 彭權毅 / 2026-12-12 | [場地設定變更紀錄](evidence/s25/s25-01-venue-logs.jpg) |
+
+## S20 / FP-61 驗收測試紀錄 (FP-62, FP-71, FP-83, FP-89) — 2026-12-12
+
+在 PR #21（`codex/FP-61-dashboard-ui` commit `6465516`）本機獨立執行：`npm test` 52/52 全數通過（含 `dashboard-offline.test.js` 與跑馬燈連動測試），並於 Google Chrome 實測桌機（1280px）與手機（375px）畫面。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S20-01 | S20 / FP-61 (FP-62) | 開啟首頁檢查「崇越館開放時段」位置、預設收合與展開切換，並以 375px 寬度檢查溢出 | 僅出現在羽球場卡片內且預設收合，點擊可展開/收合，桌機與手機皆無水平溢出 | 僅羽球場卡片含 `<details>`，初始 `open=false`、點擊後展開；1280px 與 375px 皆無水平溢出 | Pass | 彭權毅 / 2026-12-12 | [桌機展開與工具列](evidence/s20/s20-01-hours-toolbar-desktop.jpg)、[375px 手機版](evidence/s20/s20-01-mobile.jpg) |
+| S20-02 | S20 / FP-61 (FP-62, FP-71) | 依序發布 1 則一般資訊與 1 則緊急休館公告，檢查單則隱藏暫停鍵、多則最新優先、分級標籤與頁碼 | 僅 1 則時暫停鍵隱藏；第 2 則發布後即時優先顯示最新一則，顯示分級標籤「緊急休館」與頁碼 `1 / 2` | 單則時 `#bulletin-pause` 隱藏；發布第 2 則後即時顯示「最新公告 緊急休館 1 / 2 ‹ › ⏸」並優先顯示羽球場緊急休館 | Pass | 彭權毅 / 2026-12-12 | [跑馬燈分級與頁碼](evidence/s20/s20-02-bulletins-levels-pagination.jpg) |
+| S20-04 | S20 / FP-61 (FP-62) | 未登入與學生分別存取 `/staff/bulletins` | 未登入導向登入頁（302）；學生回傳 403 | 未登入回傳 HTTP 302；學生回傳 HTTP 403；Staff 正常開啟管理頁 | Pass | 彭權毅 / 2026-12-12 | HTTP / Chrome 實測 |
+| S20-06 | S20 / FP-61 (FP-62, FP-71) | 檢視首頁緊湊工具列、綠黃紅圓點圖例、「只看現在可入場的場地」篩選與頁首導覽列 | 工具列與卡片對齊、圖例具綠黃紅圓點、篩選可用；Staff 頁首具櫃台選單抽屜且無水平溢出 | 首頁工具列、圖例與篩選皆正常；Staff 頁首顯示櫃台選單按鈕且無水平溢出 | Pass | 彭權毅 / 2026-12-12 | [Staff 頁首導覽列](evidence/s20/s20-07-staff-header.jpg) |
+| S20-08 | S20 / FP-61 (FP-83) | 櫃台在 `/staff` 設定重訓室臨時容量為 15，觀察首頁看板與跑馬燈即時同步 | 首頁看板與跑馬燈即時顯示臨時容量調整，清除後消失 | 設定臨時容量 15 後，首頁看板即時顯示 `1 / 15 人` 並連動跑馬燈；相關自動化測試（含場地公告連動）全數通過 | Pass | 彭權毅 / 2026-12-12 | [臨時容量連動跑馬燈](evidence/s20/s20-08-marquee-capacity-sync.jpg) |
+| S20-09 | S20 / FP-61 (FP-89) | 首頁保持開啟並 check-in 1 人（`1 / 15 人`）；停止伺服器模擬斷線；重啟伺服器後點擊 `#reconnect-live`（「重新連線」） | 斷線時保留最後有效人數（`1 / 15 人`），顯示 `#offline-banner` 與 `#stale-data`；重連後恢復「● 即時更新中」且警示橫幅隱藏 | 斷線期間人數維持 `1 / 15 人`、`#offline-banner` 與 `#stale-data` 顯示；重啟後點擊「重新連線」即恢復「● 即時更新中」且橫幅隱藏；`dashboard-offline.test.js` 2/2 通過 | Pass | 彭權毅 / 2026-12-12 | [斷線過期警示橫幅](evidence/s20/s20-09-offline-stale-banner.jpg)、[手動重連恢復即時](evidence/s20/s20-09-reconnected.jpg) |
+
+## S23 / FP-78 驗收測試紀錄 (FP-81) — 2026-12-12
+
+在 Draft PR #25（`feature/FP-78-reopen-favourites` commit `0545d65`）本機獨立執行：`npm test` 51/51 通過（含 `test/reopen-favorites.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S23-01 | S23 / FP-78 (FP-81) | 將羽球場切為「維護中」並發布涵蓋目前時間的「場地可能停開」排程，檢視免登入首頁 | 羽球場卡片顯示「預計 HH:MM 恢復開放」，恢復開放或到期後消失 | 羽球場卡片正確顯示「預計 HH:MM 恢復開放」；SSE 同步與到期消失由 `test/reopen-favorites.test.js` 驗證通過 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
+| S23-02 | S23 / FP-78 (FP-81) | 免登入在首頁點擊「排球場」收藏按鈕，檢查卡片順序並按 F5 重新整理 | 排球場移至看板第一位，重新整理後仍保留置頂順序 | 點擊收藏後排球場立即移至第 1 張卡片（`data-venue-id="4"`），重整後仍維持第 1 位 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
+
+## S13～S16 驗收測試（2026-12-11）
+
+測試版本為 main（`063e36a`）。新複本啟動前無 `data/`。使用 Windows、Node.js 24.24.0 及專案鎖定套件，以 `npm start` 啟動。使用 Playwright 驅動 Google Chrome，訪客、櫃台與學生各用獨立工作階段。另執行 `npm test`，35/35 通過。
+
+| Test ID | Jira / Task | 步驟與輸入 | 預期結果 | 實際結果 | Pass/Fail | 測試者 / 日期 | 截圖 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S13-01 | FP-33 / T14 | 訪客開啟首頁，記下同步時間並勾選「只看現在可入場的場地」。櫃台將重訓室設為維護中，再恢復開放。 | 維護中的場地從篩選結果消失，恢復開放後重新出現。收到更新時最後同步時間應前進。 | 一開始有 4 張卡片；重訓室維護時剩 3 張，恢復開放後重訓室重新出現。訪客全程未重新整理，最後同步從 22:21:50 更新到 22:21:52。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s13-all](evidence/s13/s13-all.png)、[s13-filter](evidence/s13/s13-filter.png) |
+| S14-01 | FP-34 / T15 | 櫃台在羽球場發布「羽球場 A 區暫停使用」，到期時間設為台北時間 22:23。訪客保持首頁開啟至到期，再重新整理一次。 | 公告出現在羽球場卡片，到期自動消失，重新整理後仍維持隱藏。 | 發布後，已開啟的首頁顯示公告原文。22:23 到期後公告自行消失，重新載入首頁也沒有再次顯示。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s14-published](evidence/s14/s14-published.png)、[s14-expired](evidence/s14/s14-expired.png) |
+| S15-01 | FP-35 / T16 | 櫃台保持專區開啟。student01 在回報頁選桌球室、器材故障，送出「桌球網鬆脫」。查看櫃台通知及明細，再標記已處理。 | 學生看見送出確認；櫃台待處理數增加，能看到該筆回報。處理後待處理數減少。 | 學生看到送出確認。櫃台未重新整理即由 0 變 1 件；明細顯示桌球室、器材故障及「桌球網鬆脫」。標記已處理後返回櫃台為 0 件。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s15-submitted](evidence/s15/s15-submitted.png)、[s15-pending](evidence/s15/s15-pending.png)、[s15-detail](evidence/s15/s15-detail.png)、[s15-resolved](evidence/s15/s15-resolved.png) |
+| S16-01 | FP-36 / T17 | 櫃台讓 student01、student02 進入重訓室，將臨時容量改為 1，再嘗試讓 student03 入場。清空臨時容量並儲存。 | 人數維持 2；超過臨時上限時拒絕新入場，清空後恢復原容量 30。 | 看板即時顯示 2 / 1 人；student03 被拒，顯示重訓室已滿，人數維持 2。清空後看板恢復 2 / 30 人。 | Pass | 陳建捷（jiejie） / 2026-12-11 | [s16-limited](evidence/s16/s16-limited.png)、[s16-rejected](evidence/s16/s16-rejected.png)、[s16-restored](evidence/s16/s16-restored.png) |
+
+FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定 Pass/Fail。
+
+## S22 / FP-72 驗收測試紀錄 (FP-75, FP-77) — 2026-12-12
+
+在 Draft PR #24（`feature/FP-72-staff-stay-and-reports` commit `04ecf78`）本機獨立執行：`npm test` 75/75 通過（含 `test/staff-stay-reports.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S22-01 | S22 / FP-72 (FP-75) | 幫 `student01` check-in 並將入場時間調至 150 分鐘前，檢視 `/staff` 在場名單 | 顯示已停留時長（超過 120 分鐘顯示逾時提醒標籤） | `/staff` 顯示「2 小時 30 分」與逾時提醒標籤 | Pass | 彭權毅 / 2026-12-12 | [逾時停留提醒](evidence/s22/s22-01-overstay-alert.jpg) |
+| S22-02 | S22 / FP-72 (FP-75) | 檢視 `/staff/reports`，將回報 #1 狀態改為「處理中」並填寫處理備註「已派員檢修臥推椅插銷，預計今日內完成」後儲存 | 卡片顯示狀態「處理中」與已儲存的「目前處理備註」，統計欄「處理中」為 1 | 儲存後回報 #1 卡片顯示「處理中」與「目前處理備註：已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [櫃台處理中與備註](evidence/s22/s22-02-staff-reports-triage.jpg) |
+| S22-03 | S22 / FP-72 (FP-77) | 以 `student01` 登入開啟 `/reports` 捲動至「我的回報進度」 | 顯示自己送出的回報狀態為「處理中」並列出「櫃台補充說明」 | 學生頁「我的回報進度」即時顯示「臥推椅靠背插銷卡住」、狀態「處理中」與櫃台補充說明「已派員檢修臥推椅插銷，預計今日內完成」 | Pass | 彭權毅 / 2026-12-12 | [學生查看處理中與補充說明](evidence/s22/s22-03-student-progress.jpg) |
+
+## S24 / FP-84 驗收測試紀錄 (FP-87, FP-95) — 2026-12-12
+
+在 Draft PR #26（`feature/FP-84-closing-and-maintenance` commit `b09faa6`）本機獨立執行：`npm test` 51/51 通過（含 `test/closing-maintenance.test.js`），並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S24-01 | S24 / FP-84 (FP-87) | 驗證閉館清場（開始閉館清場、逐一確認已離場、全數離場顯示完成）與維修定時降容到期自動恢復 | 閉館清場流程與定時降容/到期自動恢復皆正常，未登入 302、學生 403 | `test/closing-maintenance.test.js` 與完整 `npm test` 51/51 全數通過 | Pass | 彭權毅 / 2026-12-12 | `test/closing-maintenance.test.js` |
+| S24-02 | S24 / FP-84 (FP-95) | 開啟 `/staff` 確認整合為 `#venue-status`（「變更場地狀態」）三模式互斥切換（正常開放 / 停止開放 / 維修縮減） | 舊分開區塊已整合為單一互斥三模式控制；切換停止開放自動清除臨時容量，切回正常開放恢復原容量 | `/staff` 顯示 `#venue-status`「變更場地狀態」三模式控制；互斥切換與自動清除由 `test/closing-maintenance.test.js` 與畫面驗證通過 | Pass | 彭權毅 / 2026-12-12 | [整合三模式場地狀態](evidence/s24/s24-01-unified-status.jpg) |
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
 | --- | --- | --- | --- | --- |
 |  |  |  |  |  |
+
+## PR #13 審查補測（2026-12-11）
+
+測試者為陳建捷（jiejie）。先更新至 main `b970843`，以全新的 SQLite 檔案啟動伺服器，使用 Playwright 驅動 Chrome。各列使用獨立截圖。涉及權限與伺服器輸入驗證的案例，使用瀏覽器在相應身分下提交表單。
+
+| 案例 | Jira | 步驟 | 預期 | 實際 | 結果 | 測試者 / 日期 | 證據 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S13-02 | FP-33 | 在測試資料庫將開放中的排球場設為標準容量 12/12，開首頁並勾選只看可入場 | 滿額場地被隱藏 | 排球場由顯示「開放中 · 已滿」變為隱藏，剩 3 個場地 | Pass | 陳建捷（jiejie） / 2026-12-11 | [滿額](evidence/pr13/s13-02-full.jpg)、[篩選](evidence/pr13/s13-02-filtered.jpg) |
+| S13-03 | FP-33 | 保持排球場滿額，將另外三場設為維護中，再按「查看全部」 | 出現空狀態說明和按鈕，可恢復全部卡片 | 顯示「目前沒有可入場的場地。查看全部可確認額滿或暫停開放的原因。」按鈕恢復 4 張卡片 | Pass | 陳建捷（jiejie） / 2026-12-11 | [空狀態](evidence/pr13/s13-03-empty.jpg)、[查看全部](evidence/pr13/s13-03-show-all.jpg) |
+| S13-04 | FP-33 | 看板即時連線後停止本機伺服器 | 顯示資料可能已過期，同步時間保留 | 進入重新連線狀態，顯示「資料可能已過期」，最後同步維持 22:56:46 | Pass | 陳建捷（jiejie） / 2026-12-11 | [連線](evidence/pr13/s13-04-live.jpg)、[斷線](evidence/pr13/s13-04-stale.jpg) |
+| S14-02 | FP-34 | 學生與訪客各向 `POST /staff/venues/2/announcement` 提交有效的羽球場公告 | 學生 403，訪客轉到登入 | 學生 HTTP 403，訪客 HTTP 302 後到登入頁 | Pass | 陳建捷（jiejie） / 2026-12-11 | [學生](evidence/pr13/s14-02-student.jpg)、[訪客](evidence/pr13/s14-02-guest.jpg) |
+| S14-03 | FP-34 | 櫃台發布羽球場 A 區公告，更新為「羽球場 B 區已開放」，再撤下 | 已開啟的首頁更新文字並移除撤下的公告 | 看板即時顯示 B 區新文案，撤下後立即隱藏 | Pass | 陳建捷（jiejie） / 2026-12-11 | [更新](evidence/pr13/s14-03-updated.jpg)、[撤下](evidence/pr13/s14-03-withdrawn.jpg) |
+| S14-04 | FP-34 | 櫃台填入有效公告及過去日期 2020-01-01 12:00 | 拒絕並提示須為未來時間 | HTTP 400，提示輸入未來的到期時間 | Pass | 陳建捷（jiejie） / 2026-12-11 | [過期輸入](evidence/pr13/s14-04-past.jpg) |
+| S15-02 | FP-35 | 學生與訪客各開啟 `/staff/reports` | 學生 403，訪客轉到登入 | 學生 HTTP 403，訪客 HTTP 302 後到登入頁 | Pass | 陳建捷（jiejie） / 2026-12-11 | [學生](evidence/pr13/s15-02-student.jpg)、[訪客](evidence/pr13/s15-02-guest.jpg) |
+| S16-02 | FP-36 | 學生向 `POST /staff/venues/1/capacity` 提交重訓室臨時容量 1 | HTTP 403 | HTTP 403 並顯示沒有權限 | Pass | 陳建捷（jiejie） / 2026-12-11 | [學生](evidence/pr13/s16-02-student.jpg) |
+| S16-03 | FP-36 | 櫃台提交重訓室臨時容量 31，原容量 30 | HTTP 400，提示原容量限制 | HTTP 400，顯示「臨時容量須為 1 到原容量之間的整數」 | Pass | 陳建捷（jiejie） / 2026-12-11 | [容量驗證](evidence/pr13/s16-03-above-limit.jpg) |
+| S16-04 | FP-36 | 重訓室有 1 人時設臨時容量 1，勾選只看可入場 | 達臨時上限的開放場地被隱藏 | 未篩選時為 1/1，勾選後重訓室消失 | Pass | 陳建捷（jiejie） / 2026-12-11 | [達臨時上限](evidence/pr13/s16-04-at-limit.jpg)、[篩選](evidence/pr13/s16-04-filtered.jpg) |
+
+S16 離場情境已在 FP-22／FP-36 的 S16-05 補測通過，見 [PR #16](https://github.com/isoroku41226971/NTPU_FitPulse_Team03/pull/16)。

@@ -12,21 +12,29 @@
 </head>
 <body>
   <header class="site-header">
-    <a class="brand" href="/">NTPU FitPulse</a>
-    <nav>
-      <% if (locals.currentUser?.role === 'student') { %>
+    <% const currentUser = locals.currentUser; %>
+    <nav class="site-header-nav" aria-label="主導覽">
+      <% if (currentUser && currentUser.role === 'student') { %>
         <button id="student-drawer-trigger" type="button" aria-controls="student-drawer" aria-expanded="false" aria-haspopup="dialog">
           <span aria-hidden="true">☰</span> 學生選單
         </button>
       <% } %>
-      <a href="/">首頁</a>
-      <% const currentUser = locals.currentUser; %>
       <% if (currentUser && currentUser.role === 'staff') { %>
-        <a href="/staff">櫃台專區</a>
+        <% if (locals.staffSection) { %>
+          <button id="staff-drawer-trigger" type="button" aria-controls="staff-drawer" aria-expanded="false" aria-haspopup="dialog">
+            <span aria-hidden="true">☰</span> 櫃台選單
+          </button>
+        <% } else { %>
+          <a href="/staff">櫃台專區</a>
+        <% } %>
       <% } %>
+      <a href="/">首頁</a>
       <% if (currentUser && currentUser.role === 'kiosk') { %>
         <a href="/kiosk">學生登記站</a>
       <% } %>
+    </nav>
+    <a class="brand" href="/">NTPU FitPulse</a>
+    <div class="site-header-account">
       <% if (currentUser) { %>
         <span class="nav-user"><%= currentUser.name %></span>
         <form class="nav-logout" method="post" action="/logout">
@@ -35,7 +43,8 @@
       <% } else { %>
         <a href="/login">登入</a>
       <% } %>
-    </nav>
+    </div>
   </header>
+  <% if (locals.staffSection) { %><%- include('staff-drawer') %><% } %>
   <% if (locals.currentUser?.role === 'student') { %><%- include('student-drawer') %><% } %>
   <main class="container">

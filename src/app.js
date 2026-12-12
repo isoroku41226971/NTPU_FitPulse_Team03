@@ -10,8 +10,8 @@ const { studentCardRouter } = require('./cards');
 const { kioskRouter } = require('./kiosk');
 const { cardReaderRouter } = require('./pcsc-bridge');
 const { studentReports } = require('./reports');
-const { publicBulletins } = require('./bulletins');
 const { router: liveRouter } = require('./live');
+const { router: waitlistRouter, renderDashboard, dashboardMessage } = require('./waitlist');
 
 seedDemoUsers();
 seedVenues();
@@ -35,8 +35,11 @@ app.use('/kiosk', requireKiosk, kioskRouter);
 app.use('/card-reader', cardReaderRouter);
 
 app.get('/', (req, res) => {
-  res.render('index', { title: '各場地人數看板', venues: listVenues(), bulletins: publicBulletins() });
+  renderDashboard(req, res, { message: dashboardMessage(req) });
 });
+
+// Waitlist (FP-51): POST /waitlist, POST /waitlist/cancel, GET /waitlist/mine (students only).
+app.use('/waitlist', waitlistRouter);
 
 // Live dashboard updates (FP-23): GET /events, public like the dashboard.
 app.use(liveRouter);

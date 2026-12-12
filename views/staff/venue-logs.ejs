@@ -1,0 +1,72 @@
+<%- include('../partials/header') %>
+
+<h1>場地設定變更紀錄</h1>
+<p><a href="/staff">返回櫃台專區</a></p>
+<p class="lead">紀錄櫃台人員每次變更場地開放狀態、臨時容量或場地公告的操作人員與前後內容（台灣時間），方便交班與追查。</p>
+
+<form method="get" action="/staff/venue-logs" class="report-search">
+  <div class="field">
+    <label for="log-venue-filter">場地</label>
+    <select id="log-venue-filter" name="venue_id">
+      <option value="">全部場地</option>
+      <% for (const venue of venues) { %>
+        <option value="<%= venue.venue_id %>" <%= String(filters.venueId) === String(venue.venue_id) ? 'selected' : '' %>><%= venue.name %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="field">
+    <label for="log-type-filter">設定項目</label>
+    <select id="log-type-filter" name="setting_type">
+      <option value="">全部設定項目</option>
+      <% for (const [key, label] of Object.entries(settingTypeLabels)) { %>
+        <option value="<%= key %>" <%= filters.settingType === key ? 'selected' : '' %>><%= label %></option>
+      <% } %>
+    </select>
+  </div>
+  <div class="search-actions">
+    <button type="submit" class="btn">篩選</button>
+    <a href="/staff/venue-logs">清除條件</a>
+  </div>
+</form>
+
+<% if (error) { %>
+  <p class="notice notice-error" role="alert"><%= error %></p>
+<% } else if (logs.length === 0) { %>
+  <p class="muted">目前尚無符合條件的場地設定變更紀錄。</p>
+<% } else { %>
+  <div class="report-table-wrapper" role="region" aria-label="場地設定變更紀錄列表" tabindex="0">
+    <table class="report-table">
+      <thead>
+        <tr>
+          <th scope="col">變更時間</th>
+          <th scope="col">場地</th>
+          <th scope="col">設定項目</th>
+          <th scope="col">動作</th>
+          <th scope="col">變更前</th>
+          <th scope="col">變更後</th>
+          <th scope="col">操作人員</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% for (const log of logs) { %>
+          <tr data-log-id="<%= log.log_id %>">
+            <th><%= log.changed_at_label %></th>
+            <td><%= log.venue_name %></td>
+            <td><span class="log-type-badge" data-type="<%= log.setting_type %>"><%= log.setting_type_label %></span></td>
+            <td><%= log.action %></td>
+            <td><%= log.previous_value %></td>
+            <td>
+              <%= log.new_value %>
+              <% if (log.detail) { %>
+                <div class="muted"><%= log.detail %></div>
+              <% } %>
+            </td>
+            <td><%= log.actor_label %></td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+<% } %>
+
+<%- include('../partials/footer') %>
