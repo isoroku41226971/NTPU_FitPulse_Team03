@@ -136,6 +136,18 @@ db.exec(`
     BEGIN
       INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
     END;
+  CREATE TABLE IF NOT EXISTS kiosk_accounts (
+    kiosk_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE,
+    display_name  TEXT    NOT NULL,
+    password_hash TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS student_cards (
+    user_id  INTEGER PRIMARY KEY REFERENCES users(user_id),
+    card_uid TEXT    NOT NULL UNIQUE,
+    bound_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
 `);
 
 module.exports = { db, DB_PATH };

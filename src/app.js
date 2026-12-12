@@ -4,8 +4,10 @@ const express = require('express');
 const { db } = require('./db');
 const { seedDemoUsers } = require('./users');
 const { seedVenues, listVenues } = require('./venues');
-const { router: authRouter, loadUser, requireStaff } = require('./auth');
+const { router: authRouter, loadUser, requireStaff, requireStudent, requireKiosk } = require('./auth');
 const staffRouter = require('./staff');
+const { studentCardRouter } = require('./cards');
+const { kioskRouter } = require('./kiosk');
 const { studentReports } = require('./reports');
 const { publicBulletins } = require('./bulletins');
 const { router: liveRouter } = require('./live');
@@ -27,6 +29,8 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(loadUser);
 app.use(authRouter);
 app.use('/reports', studentReports);
+app.use('/card', requireStudent, studentCardRouter);
+app.use('/kiosk', requireKiosk, kioskRouter);
 
 app.get('/', (req, res) => {
   res.render('index', { title: '各場地人數看板', venues: listVenues(), bulletins: publicBulletins() });

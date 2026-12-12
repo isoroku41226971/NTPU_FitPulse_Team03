@@ -1,0 +1,40 @@
+<%- include('partials/header') %>
+
+<h1>綁定學生證</h1>
+<p class="lead">登入學生：<%= currentUser.name %>（<%= currentUser.username %>）。綁定卡片後即可於學生登記站（Kiosk）刷卡進場與離場。</p>
+
+<% if (message) { %>
+  <div class="notice notice-success" role="status"><%= message %></div>
+<% } %>
+<% if (error) { %>
+  <div class="notice notice-error" role="alert"><%= error %></div>
+<% } %>
+
+<section class="card-status-box" aria-labelledby="card-status-title">
+  <h2 id="card-status-title">目前卡片狀態</h2>
+  <% if (card) { %>
+    <p>已綁定卡號：<strong class="card-uid-pill"><%= card.card_uid %></strong></p>
+    <p class="muted">綁定時間：<%= card.bound_at %></p>
+    <form method="post" action="/card/unbind">
+      <button type="submit" class="btn">解除卡片綁定</button>
+    </form>
+  <% } else { %>
+    <p class="muted">尚未綁定學生證卡片。</p>
+  <% } %>
+</section>
+
+<section class="card-bind-section" aria-labelledby="card-bind-title">
+  <h2 id="card-bind-title"><%= card ? '更換綁定卡片' : '新增卡片綁定' %></h2>
+  <form class="report-form" method="post" action="/card/bind">
+    <div class="field">
+      <label for="card-uid">卡片內碼 / 卡號（4–32 碼英數字）</label>
+      <input id="card-uid" name="card_uid" type="text" autocomplete="off" value="<%= cardInput %>" placeholder="將游標放在此欄後嗶卡，或輸入測試卡號（例：TESTCARD01）" required autofocus>
+      <p class="lead">支援免驅動 USB 讀卡機直接嗶卡（自動送出 Enter），也可手動輸入 4–32 碼英數字測試。每張卡同時僅能綁定一位學生。</p>
+    </div>
+    <div>
+      <button type="submit" class="btn">儲存卡片綁定</button>
+    </div>
+  </form>
+</section>
+
+<%- include('partials/footer') %>

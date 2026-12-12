@@ -19,8 +19,12 @@
       <% if (currentUser && currentUser.role === 'staff') { %>
         <a href="/staff">櫃台專區</a>
       <% } %>
+      <% if (currentUser && currentUser.role === 'kiosk') { %>
+        <a href="/kiosk">學生登記站</a>
+      <% } %>
       <% if (currentUser && currentUser.role === 'student') { %>
         <a href="/reports">回報場地問題</a>
+        <a href="/card">綁定學生證</a>
       <% } %>
       <% if (currentUser) { %>
         <span class="nav-user"><%= currentUser.name %></span>

@@ -1,0 +1,97 @@
+<%- include('../partials/header') %>
+
+<section class="kiosk-shell" aria-labelledby="kiosk-title" data-kiosk-root>
+  <div class="kiosk-header">
+    <div>
+      <h1 id="kiosk-title">學生自助登記站</h1>
+      <p class="lead">站點帳號：<%= currentUser.name %>（<%= currentUser.username %>）。支援刷卡與輸入帳號模式，系統依目前在場狀態自動切換進場或離場。</p>
+    </div>
+  </div>
+
+  <div class="kiosk-venue-section" aria-label="選擇目前登記場地">
+    <p class="kiosk-section-label">1. 選擇本登記站場地</p>
+    <div class="kiosk-venue-tabs">
+      <% for (const venue of venues) {
+           const active = activeVenue && venue.venue_id === activeVenue.venue_id;
+      %>
+        <a
+          class="kiosk-venue-tab <%= active ? 'is-active' : '' %>"
+          data-kiosk-venue="<%= venue.venue_id %>"
+          href="/kiosk?venue_id=<%= venue.venue_id %>&mode=<%= mode %>"
+          aria-current="<%= active ? 'true' : 'false' %>"
+        >
+          <strong><%= venue.name %></strong>
+          <span><%= venue.current_count %> / <%= venue.capacity %> 人 · <%= venue.availability %></span>
+        </a>
+      <% } %>
+    </div>
+  </div>
+
+  <% if (message) { %>
+    <div id="kiosk-feedback" class="notice notice-success kiosk-feedback" role="status"><%= message %></div>
+  <% } %>
+  <% if (error) { %>
+    <div id="kiosk-feedback" class="notice notice-error kiosk-feedback" role="alert"><%= error %></div>
+  <% } %>
+
+  <div class="kiosk-mode-section">
+    <p class="kiosk-section-label">2. 選擇報到模式（目前場地：<strong><%= activeVenue ? activeVenue.name : '未選擇' %></strong>）</p>
+    <div class="kiosk-mode-tabs" role="tablist" aria-label="報到模式">
+      <button type="button" class="kiosk-mode-tab <%= mode === 'card' ? 'is-active' : '' %>" role="tab" aria-selected="<%= mode === 'card' %>" data-kiosk-mode-tab="card">刷卡模式</button>
+      <button type="button" class="kiosk-mode-tab <%= mode === 'account' ? 'is-active' : '' %>" role="tab" aria-selected="<%= mode === 'account' %>" data-kiosk-mode-tab="account">輸入帳號模式</button>
+      <button type="button" class="kiosk-mode-tab <%= mode === 'bind' ? 'is-active' : '' %>" role="tab" aria-selected="<%= mode === 'bind' %>" data-kiosk-mode-tab="bind">現場綁定卡片</button>
+    </div>
+
+    <div class="kiosk-panel" data-kiosk-panel="card" <%= mode === 'card' ? '' : 'hidden' %>>
+      <form class="report-form" method="post" action="/kiosk/card">
+        <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
+        <div class="field">
+          <label for="kiosk-card-uid">感應學生證／卡片內碼</label>
+          <input id="kiosk-card-uid" name="card_uid" type="text" autocomplete="off" value="<%= values.card_uid || '' %>" placeholder="請將學生證靠上讀卡機感應（或輸入卡號測試）" required <%= mode === 'card' ? 'autofocus' : '' %>>
+          <p class="lead">支援免驅動 USB 讀卡機自動輸入卡號與 Enter；未在場內則自動 Check-in，已在場內則自動 Check-out。</p>
+        </div>
+        <div>
+          <button type="submit" class="btn">確認刷卡</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="kiosk-panel" data-kiosk-panel="account" <%= mode === 'account' ? '' : 'hidden' %>>
+      <form class="report-form" method="post" action="/kiosk/account">
+        <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
+        <div class="field">
+          <label for="kiosk-identifier">學生帳號或學號</label>
+          <input id="kiosk-identifier" name="identifier" type="text" autocomplete="off" value="<%= values.identifier || '' %>" placeholder="例如：student01 或學號 00000001" required <%= mode === 'account' ? 'autofocus' : '' %>>
+          <p class="lead">忘記帶卡時可輸入學生帳號或學號直接辦理進場或離場。</p>
+        </div>
+        <div>
+          <button type="submit" class="btn">確認進／出場</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="kiosk-panel" data-kiosk-panel="bind" <%= mode === 'bind' ? '' : 'hidden' %>>
+      <form class="report-form" method="post" action="/kiosk/bind">
+        <input type="hidden" name="venue_id" value="<%= activeVenue ? activeVenue.venue_id : '' %>">
+        <div class="field">
+          <label for="kiosk-bind-username">學生帳號</label>
+          <input id="kiosk-bind-username" name="username" type="text" autocomplete="off" value="<%= values.bind_username || '' %>" placeholder="例如：student01" required>
+        </div>
+        <div class="field">
+          <label for="kiosk-bind-password">學生密碼</label>
+          <input id="kiosk-bind-password" name="password" type="password" autocomplete="off" required>
+        </div>
+        <div class="field">
+          <label for="kiosk-bind-card-uid">感應或輸入要綁定的卡號</label>
+          <input id="kiosk-bind-card-uid" name="card_uid" type="text" autocomplete="off" value="<%= values.bind_card_uid || '' %>" placeholder="驗證本人帳密後，感應卡片即可綁定" required>
+        </div>
+        <div>
+          <button type="submit" class="btn">驗證並綁定卡片</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script src="/js/kiosk.js" defer></script>
+<%- include('../partials/footer') %>

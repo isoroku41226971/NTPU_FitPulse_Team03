@@ -433,6 +433,70 @@ a:hover { color: var(--brand); }
   .home-card { width: 100%; max-width: 320px; }
 }
 
+.card-status-box {
+  margin: 0 0 20px;
+  padding: 16px 20px;
+  border-radius: 8px;
+  background: var(--grey-fill);
+}
+.card-status-box h2, .card-status-box form { margin-top: 0; }
+.card-uid-pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+  font-family: var(--font-mono);
+}
+.kiosk-shell { max-width: 820px; }
+.kiosk-section-label { font-weight: 700; margin: 16px 0 8px; }
+.kiosk-venue-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.kiosk-venue-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--grey-line);
+  border-radius: 8px;
+  background: #fff;
+  color: inherit;
+  text-decoration: none;
+}
+.kiosk-venue-tab span { font-size: 12px; color: #4b5563; }
+.kiosk-venue-tab.is-active {
+  border-color: var(--brand);
+  background: var(--brand-tint);
+  color: var(--brand-deep);
+}
+.kiosk-mode-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.kiosk-mode-tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: 1px solid var(--grey-line);
+  border-radius: 6px;
+  background: #fff;
+  color: inherit;
+  cursor: pointer;
+}
+.kiosk-mode-tab.is-active {
+  border-color: var(--brand-deep);
+  background: var(--brand);
+  color: #fff;
+}
+.kiosk-panel[hidden] { display: none; }
+.kiosk-feedback { font-size: 16px; font-weight: 600; }
+
 /* Every transition above is switched off here — extend this list when adding motion */
 @media (prefers-reduced-motion: reduce) {
   .site-header .brand, .site-header nav a, .nav-logout button, .btn,
