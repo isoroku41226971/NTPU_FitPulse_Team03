@@ -84,6 +84,27 @@ db.transaction(() => {
       CHECK (temporary_capacity IS NULL OR
         (typeof(temporary_capacity) = 'integer' AND temporary_capacity BETWEEN 1 AND capacity))`);
   }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN temporary_capacity_until INTEGER');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'temporary_capacity_reason')) {
+    db.exec('ALTER TABLE venues ADD COLUMN temporary_capacity_reason TEXT');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'closure_reason')) {
+    db.exec('ALTER TABLE venues ADD COLUMN closure_reason TEXT');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'closure_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN closure_until INTEGER');
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS venue_closure_schedules (
+      venue_id INTEGER PRIMARY KEY REFERENCES venues(venue_id),
+      availability TEXT NOT NULL CHECK (availability IN ('課程使用中', '維護中')),
+      reason TEXT NOT NULL,
+      starts_at INTEGER NOT NULL,
+      ends_at INTEGER NOT NULL CHECK (ends_at > starts_at)
+    );
+  `);
 }).immediate();
 
 db.exec(`
@@ -107,6 +128,9 @@ db.exec(`
 db.transaction(() => {
   if (!db.pragma('table_info(venues)').some(column => column.name === 'availability_changed_at')) {
     db.exec('ALTER TABLE venues ADD COLUMN availability_changed_at INTEGER');
+  }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'reopened_notice_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN reopened_notice_until INTEGER');
   }
   if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
     db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');

@@ -20,6 +20,16 @@
   </ul>
 </section>
 
+<% const upcomingClosures = bulletins.filter(item => item.upcoming); %>
+<section id="upcoming-closure-notices" class="notice" aria-labelledby="upcoming-closure-title" <%= upcomingClosures.length ? '' : 'hidden' %>>
+  <h2 id="upcoming-closure-title">近期停開通知</h2>
+  <ul aria-live="polite">
+    <% for (const item of upcomingClosures) { %>
+      <li><%= item.text %></li>
+    <% } %>
+  </ul>
+</section>
+
 <section class="venue-dashboard" aria-labelledby="dashboard-title" data-student="<%= student %>">
   <div class="dashboard-header">
     <div class="dashboard-title-row">
@@ -63,7 +73,7 @@
   </div>
   <div class="venue-grid">
     <% venues.forEach((venue, index) => { %>
-      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" data-order="<%= index %>" aria-labelledby="venue-<%= venue.venue_id %>">
+      <article class="venue-card crowd-<%= venue.crowd %>" data-venue-id="<%= venue.venue_id %>" data-can-enter="<%= venue.canEnter %>" data-order="<%= index %>" data-venue-status="<%= venue.display_status %>" aria-labelledby="venue-<%= venue.venue_id %>">
         <div class="venue-card-body">
           <div class="venue-card-title">
             <div class="venue-heading">
@@ -75,11 +85,18 @@
             </button>
           </div>
           <p class="venue-admission"><%= venue.admission %></p>
-          <p class="venue-reopen" data-reopen-at="<%= venue.reopen_at || '' %>" <%= venue.reopen_label ? '' : 'hidden' %>><%= venue.reopen_label || '' %></p>
+          <div class="venue-closure">
+            <p class="venue-closure-title venue-closure-paused"><span aria-hidden="true">🔒</span> 暫停開放</p>
+            <p class="venue-closure-title venue-closure-maintenance"><span aria-hidden="true">🔧</span> 維護停開</p>
+            <p class="venue-closure-reason" <%= venue.closure_reason ? '' : 'hidden' %>><%= venue.closure_reason ? '停開原因：' + venue.closure_reason : '' %></p>
+            <p class="venue-reopen" data-reopen-at="<%= venue.reopen_at || '' %>" <%= venue.reopen_label ? '' : 'hidden' %>><%= venue.reopen_label || '' %></p>
+          </div>
+          <p class="venue-maintenance-note" data-restore-at="<%= venue.temporary_capacity_until || '' %>" <%= venue.temporary_capacity_label ? '' : 'hidden' %>><%= venue.temporary_capacity_label || '' %></p>
           <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
           <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
-          <p class="venue-count" aria-label="<%= venue.name %>：<%= venue.current_count %> / <%= venue.capacity %> 人">
-            <strong><%= venue.current_count %></strong><span> / <%= venue.capacity %> 人</span>
+          <% const closed = venue.display_status === 'closed' || venue.display_status === 'maintenance'; %>
+          <p class="venue-count" aria-label="<%= venue.name %>：<%= closed ? '目前在場 ' + venue.current_count : venue.current_count + ' / ' + venue.capacity %> 人">
+            <strong><%= venue.current_count %></strong><span><%= closed ? ' 人' : ' / ' + venue.capacity + ' 人' %></span>
           </p>
           <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
           <p class="venue-waitlist">候補 <span class="waitlist-count"><%= venue.waitlist_count %></span> 人</p>

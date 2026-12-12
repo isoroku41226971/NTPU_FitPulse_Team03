@@ -3,6 +3,7 @@
 // and adds 1 to that count inside one transaction, so both change or neither does.
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
+const { expireTemporaryCapacities, syncVenueClosures } = require('./venues');
 // Fair use (S9): at most 3 check-ins per student per day, see src/fair-use.js.
 const { DAILY_CHECK_IN_LIMIT, checkInsToday } = require('./fair-use');
 const { clock, refreshHolds, heldCount, heldEntry, holdsAt } = require('./holds');
@@ -66,6 +67,8 @@ function getVisit(visitId) {
 // Runs as one write transaction. Throwing inside it rolls everything back, so a
 // rejected check-in never leaves a visit row or a changed count behind.
 const checkInTransaction = db.transaction((username, venueId, now) => {
+  syncVenueClosures(now);
+  expireTemporaryCapacities(now);
   const user = db
     .prepare('SELECT user_id, username, display_name, role FROM users WHERE username = ?')
     .get(username);
@@ -73,7 +76,7 @@ const checkInTransaction = db.transaction((username, venueId, now) => {
 
   const venue = db
     .prepare(`SELECT venue_id, name, COALESCE(temporary_capacity, capacity) AS capacity,
-                     current_count, availability FROM venues WHERE venue_id = ?`)
+                     current_count, availability, closure_reason FROM venues WHERE venue_id = ?`)
     .get(venueId);
   if (!venue) return { error: 'unknown-venue' };
   // Held places (FP-53): expire old holds first, so a hold past its 10 minutes is free.
