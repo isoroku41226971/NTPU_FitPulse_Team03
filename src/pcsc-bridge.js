@@ -97,7 +97,7 @@ cardReaderRouter.get('/events', (req, res) => {
   clearStopTimer();
   res.writeHead(200, {
     'Content-Type': 'text/event-stream; charset=utf-8',
-    'Cache-Control': 'no-cache',
+    'Cache-Control': res.getHeader('Cache-Control') || 'no-cache',
     Connection: 'keep-alive',
   });
   res.write('retry: 2000\n\n');

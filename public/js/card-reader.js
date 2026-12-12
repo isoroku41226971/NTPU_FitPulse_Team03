@@ -28,14 +28,13 @@
   }
 
   const role = statusEl.dataset.readerRole;
-  const source = new EventSource('/card-reader/events');
 
   function setStatus(state, text) {
     statusEl.dataset.state = state;
     statusEl.textContent = text;
   }
 
-  source.onmessage = event => {
+  function handleReaderEvent(event) {
     let data;
     try {
       data = JSON.parse(event.data);
@@ -114,5 +113,100 @@
         setStatus('card_inserted', `💳 已偵測到晶片卡（${data.cardUid}），請切換至 ${zoneLabel}區「刷卡模式」或拔卡重插。`);
       }
     }
-  };
+  }
+
+  if (window.location.origin !== 'https://ntpu-fitpulse-team03.onrender.com') {
+    const source = new EventSource('/card-reader/events');
+    source.onmessage = handleReaderEvent;
+    return;
+  }
+
+  const controls = document.getElementById('hosted-reader-controls');
+  const codeInput = document.getElementById('reader-pairing-code');
+  const connectButton = document.getElementById('connect-hosted-reader');
+  const disconnectButton = document.getElementById('disconnect-hosted-reader');
+  const PAIRING_KEY = 'fitpulse_reader_pairing';
+  let activeRequest = null;
+
+  function rememberedCode(value) {
+    try {
+      if (value === undefined) return window.sessionStorage.getItem(PAIRING_KEY);
+      if (value === null) window.sessionStorage.removeItem(PAIRING_KEY);
+      else window.sessionStorage.setItem(PAIRING_KEY, value);
+    } catch {
+      // The reader still works until navigation when browser storage is unavailable.
+    }
+  }
+
+  async function readHostedEvents(body) {
+    const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = '';
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) return;
+        buffer += value;
+        let end;
+        while ((end = buffer.indexOf('\n\n')) !== -1) {
+          const block = buffer.slice(0, end);
+          buffer = buffer.slice(end + 2);
+          if (block.startsWith('data: ') && !document.hidden) handleReaderEvent({ data: block.slice(6) });
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
+  async function connectHostedReader(code) {
+    if (activeRequest) return;
+    if (!/^[A-Za-z0-9_-]{32}$/.test(code)) {
+      setStatus('idle', '請輸入讀卡連線程式顯示的 32 碼配對碼。');
+      return;
+    }
+    const request = new AbortController();
+    activeRequest = request;
+    connectButton.disabled = true;
+    disconnectButton.hidden = false;
+    setStatus('idle', '正在連接本機讀卡機…');
+    try {
+      const response = await fetch('http://127.0.0.1:43197/card-reader/events', {
+        headers: { Authorization: 'Bearer ' + code },
+        credentials: 'omit',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: request.signal,
+      });
+      if (response.status === 401) {
+        rememberedCode(null);
+        setStatus('idle', '配對碼已失效或不正確，請重新輸入連線程式目前顯示的配對碼。');
+        return;
+      }
+      if (!response.ok || !response.body || !response.headers.get('content-type')?.startsWith('text/event-stream')) {
+        throw new Error('Reader stream unavailable');
+      }
+      rememberedCode(code);
+      codeInput.value = '';
+      setStatus('idle', '已連接本機讀卡程式，正在偵測讀卡機…');
+      await readHostedEvents(response.body);
+      if (!request.signal.aborted) setStatus('idle', '讀卡連線已中斷，請確認本機程式仍在執行後重新連接。');
+    } catch {
+      if (!request.signal.aborted) setStatus('idle', '無法連接本機讀卡機。請確認程式已啟動，並允許瀏覽器存取本機網路。');
+    } finally {
+      activeRequest = null;
+      connectButton.disabled = false;
+      disconnectButton.hidden = true;
+    }
+  }
+
+  controls.hidden = false;
+  setStatus('idle', '尚未連接本機讀卡機。');
+  connectButton.addEventListener('click', () => connectHostedReader(codeInput.value.trim() || rememberedCode() || ''));
+  disconnectButton.addEventListener('click', () => {
+    rememberedCode(null);
+    activeRequest?.abort();
+    setStatus('idle', '已中斷本機讀卡連線。');
+  });
+  const code = rememberedCode();
+  if (code) connectHostedReader(code);
 })();
