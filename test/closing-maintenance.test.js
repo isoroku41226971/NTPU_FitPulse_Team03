@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 process.env.DB_PATH = ':memory:';
 const app = require('../src/app');
 const { db } = require('../src/db');
-const { listVenues, setAvailability } = require('../src/venues');
+const { listVenues, setAvailability, REOPEN_NOTICE_TTL_MS } = require('../src/venues');
 const { checkIn } = require('../src/visits');
 const { publicBulletins } = require('../src/bulletins');
 const { taipeiMinute, displayTaipeiMinute } = require('../src/taipei-time');
@@ -53,7 +53,8 @@ beforeEach(() => {
         closure_until = NULL,
         temporary_capacity = NULL,
         temporary_capacity_until = NULL,
-        temporary_capacity_reason = NULL
+        temporary_capacity_reason = NULL,
+        reopened_notice_until = NULL
   `).run();
 });
 
@@ -317,7 +318,8 @@ test('the bulletin list includes generated venue notices with no edit or withdra
   assert.equal((await request('/staff/venues/1/status', staff, { mode: 'open' })).status, 303);
   assert.equal((await request('/staff/venues/2/status', staff, { mode: 'open' })).status, 303);
   const reopened = await (await request(path, staff)).text();
-  assert.doesNotMatch(reopened, /data-status-notice|地板保養|兩面球場檢修/);
+  assert.doesNotMatch(reopened, /地板保養|兩面球場檢修/);
+  assert.match(reopened, /已正常開放/);
   assert.match(reopened, /運動會通知/);
 });
 
@@ -373,4 +375,39 @@ test('rescheduling replaces the old notice and saving normal hours cancels the p
   home = await (await request('/')).text();
   assert.doesNotMatch(home, /調整後集訓/);
   assert.match(home, /id="upcoming-closure-notices"[^>]+hidden/);
+});
+
+test('FP-84: saving normal open status broadcasts a 3-day marquee notice that expires automatically and clears on closure', async () => {
+  const path = '/staff/venues/2/status';
+  const beforeSave = Date.now();
+  assert.equal((await request(path, staff, { mode: 'open' })).status, 303);
+  const afterSave = Date.now();
+
+  const notice = publicBulletins().find(item => item.kind === 'open' && item.text.includes('羽球場已正常開放'));
+  assert.ok(notice);
+  assert.ok(notice.endsAt >= beforeSave + REOPEN_NOTICE_TTL_MS && notice.endsAt <= afterSave + REOPEN_NOTICE_TTL_MS);
+  assert.match(notice.text, /可用容量 24 人，公告至 /);
+
+  const homeHtml = await (await request('/')).text();
+  assert.match(homeHtml, /羽球場已正常開放（可用容量 24 人，公告至 /);
+
+  // Still visible just before 3 days expire; removed once 3 days elapse
+  assert.ok(publicBulletins(notice.endsAt - 1000).some(item => item.id === notice.id));
+  assert.equal(publicBulletins(notice.endsAt).some(item => item.id === notice.id), false);
+
+  // Switching to reduced or closed clears the open marquee notice
+  assert.equal((await request(path, staff, { mode: 'reduced', temporary_capacity: 12 })).status, 303);
+  assert.equal(publicBulletins().some(item => item.kind === 'open' && item.text.includes('羽球場已正常開放')), false);
+
+  assert.equal((await request(path, staff, { mode: 'open' })).status, 303);
+  assert.ok(publicBulletins().some(item => item.kind === 'open' && item.text.includes('羽球場已正常開放')));
+
+  const futureEnd = taipeiMinute(Date.now() + 3600000);
+  assert.equal((await request(path, staff, {
+    mode: 'closed',
+    closed_availability: '維護中',
+    closure_reason: '臨時清潔',
+    closure_until: futureEnd,
+  })).status, 303);
+  assert.equal(publicBulletins().some(item => item.kind === 'open' && item.text.includes('羽球場已正常開放')), false);
 });

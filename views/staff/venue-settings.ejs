@@ -40,6 +40,10 @@
         </label>
       </fieldset>
 
+      <div class="venue-mode-panel" data-mode-panel="open" <%= currentMode === 'open' ? '' : 'hidden' %>>
+        <p class="muted">儲存後立即恢復正常開放，並於首頁跑馬燈推播開放通知（時效 3 天）。</p>
+      </div>
+
       <div class="venue-mode-panel" data-mode-panel="closed" <%= currentMode === 'closed' ? '' : 'hidden' %>>
         <label for="closed-availability-<%= venue.venue_id %>">停開類型</label>
         <select id="closed-availability-<%= venue.venue_id %>" name="closed_availability">

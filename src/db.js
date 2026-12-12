@@ -61,6 +61,17 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS visits_venue ON visits (venue_id);
 `);
 
+// Synthetic analytics history is separate from the live check-in records.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS peak_hour_demo_visits (
+    venue_id INTEGER NOT NULL REFERENCES venues(venue_id),
+    entered_at TEXT NOT NULL,
+    left_at TEXT NOT NULL CHECK (left_at > entered_at)
+  );
+  CREATE INDEX IF NOT EXISTS peak_hour_demo_visits_venue_time
+    ON peak_hour_demo_visits (venue_id, entered_at, left_at);
+`);
+
 // Upgrade existing FP-5 databases in place, preserving counts and visits.
 if (!db.pragma('table_info(venues)').some(column => column.name === 'availability')) {
   db.exec(`ALTER TABLE venues ADD COLUMN availability TEXT NOT NULL DEFAULT '開放中'
@@ -118,9 +129,20 @@ db.transaction(() => {
   if (!db.pragma('table_info(venues)').some(column => column.name === 'availability_changed_at')) {
     db.exec('ALTER TABLE venues ADD COLUMN availability_changed_at INTEGER');
   }
+  if (!db.pragma('table_info(venues)').some(column => column.name === 'reopened_notice_until')) {
+    db.exec('ALTER TABLE venues ADD COLUMN reopened_notice_until INTEGER');
+  }
   if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'merged_into')) {
     db.exec('ALTER TABLE venue_reports ADD COLUMN merged_into INTEGER REFERENCES venue_reports(report_id)');
   }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'status')) {
+    db.exec(`ALTER TABLE venue_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'pending'
+      CHECK (status IN ('pending', 'in_progress', 'resolved'))`);
+  }
+  if (!db.pragma('table_info(venue_reports)').some(column => column.name === 'staff_note')) {
+    db.exec("ALTER TABLE venue_reports ADD COLUMN staff_note TEXT NOT NULL DEFAULT ''");
+  }
+  db.exec("UPDATE venue_reports SET status = 'resolved' WHERE resolved_at IS NOT NULL AND status <> 'resolved'");
 }).immediate();
 
 db.exec(`
@@ -157,6 +179,59 @@ db.exec(`
     BEGIN
       INSERT INTO venue_availability_history (venue_id, availability) VALUES (NEW.venue_id, NEW.availability);
     END;
+  CREATE TABLE IF NOT EXISTS venue_setting_logs (
+    log_id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id       INTEGER NOT NULL REFERENCES venues(venue_id),
+    setting_type   TEXT    NOT NULL CHECK (setting_type IN ('availability', 'capacity', 'announcement')),
+    action         TEXT    NOT NULL,
+    previous_value TEXT    NOT NULL DEFAULT '',
+    new_value      TEXT    NOT NULL DEFAULT '',
+    detail         TEXT    NOT NULL DEFAULT '',
+    changed_by     INTEGER REFERENCES users(user_id),
+    changed_at     INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_time
+    ON venue_setting_logs (changed_at DESC, log_id DESC);
+  CREATE INDEX IF NOT EXISTS venue_setting_logs_venue
+    ON venue_setting_logs (venue_id, setting_type, changed_at DESC);
 `);
+
+// Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.
+// status: 'waiting' (in the queue), 'held' (S8: the freed place is held for this
+// student until held_until, epoch ms), 'done' (checked in), 'cancelled' (left the
+// queue), 'expired' (S8: did not come in time), 'skipped' (S8: reached the daily
+// check-in limit, so cannot come today). The queue order is entry_id.
+// A database made before S8 has no 'skipped' in its CHECK; SQLite cannot change a
+// CHECK in place, so that table is rebuilt once with the same rows.
+const oldWaitlist = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'waitlist_entries'").get();
+if (oldWaitlist && !oldWaitlist.sql.includes("'skipped'")) {
+  db.transaction(() => {
+    db.exec('DROP INDEX IF EXISTS waitlist_one_active_per_venue; DROP INDEX IF EXISTS waitlist_queue;');
+    db.exec('ALTER TABLE waitlist_entries RENAME TO waitlist_entries_before_s8');
+  })();
+}
+db.exec(`
+  CREATE TABLE IF NOT EXISTS waitlist_entries (
+    entry_id   INTEGER PRIMARY KEY AUTOINCREMENT,
+    venue_id   INTEGER NOT NULL REFERENCES venues(venue_id),
+    user_id    INTEGER NOT NULL REFERENCES users(user_id),
+    status     TEXT    NOT NULL DEFAULT 'waiting'
+      CHECK (status IN ('waiting', 'held', 'done', 'cancelled', 'expired', 'skipped')),
+    joined_at  TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
+    held_until INTEGER,
+    ended_at   TEXT
+  );
+  -- A student can be in a venue's queue only once at a time (design rule, S7).
+  CREATE UNIQUE INDEX IF NOT EXISTS waitlist_one_active_per_venue
+    ON waitlist_entries (venue_id, user_id) WHERE status IN ('waiting', 'held');
+  CREATE INDEX IF NOT EXISTS waitlist_queue ON waitlist_entries (venue_id, status, entry_id);
+`);
+if (oldWaitlist && !oldWaitlist.sql.includes("'skipped'")) {
+  db.transaction(() => {
+    db.exec(`INSERT INTO waitlist_entries (entry_id, venue_id, user_id, status, joined_at, held_until, ended_at)
+      SELECT entry_id, venue_id, user_id, status, joined_at, held_until, ended_at FROM waitlist_entries_before_s8;
+      DROP TABLE waitlist_entries_before_s8;`);
+  })();
+}
 
 module.exports = { db, DB_PATH };

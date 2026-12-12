@@ -19,7 +19,11 @@ let closureTimer = null;
 function venuesMessage() {
   const now = Date.now();
   const venues = listVenues(now);
-  const nextClosureEvent = Math.min(nextVenueClosureScheduleEvent(now), ...venues.map(venue => venue.closure_until ?? Infinity));
+  const nextClosureEvent = Math.min(
+    nextVenueClosureScheduleEvent(now),
+    ...venues.map(venue => venue.closure_until ?? Infinity),
+    ...venues.map(venue => (venue.reopened_notice_until > now ? venue.reopened_notice_until : Infinity)),
+  );
   clearTimeout(closureTimer);
   closureTimer = nextClosureEvent - now < HEARTBEAT_MS
     ? setTimeout(notifyVenuesChanged, nextClosureEvent - now)

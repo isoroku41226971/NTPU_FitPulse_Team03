@@ -1,52 +1,135 @@
 (function () {
   const region = document.getElementById('dashboard-bulletins');
   const list = document.getElementById('bulletin-items');
+  const level = document.getElementById('bulletin-level');
   const controls = document.getElementById('bulletin-controls');
-  const pause = document.getElementById('bulletin-pause');
-  const next = document.getElementById('bulletin-next');
   const position = document.getElementById('bulletin-position');
-  let index = 0;
+  const prev = document.getElementById('bulletin-prev');
+  const next = document.getElementById('bulletin-next');
+  const pause = document.getElementById('bulletin-pause');
+  const rotationMs = 5000;
+  const swipeDistance = 40;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let currentId;
   let timer;
-  let paused = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let drag = null;
+  let paused = reducedMotion.matches;
+  const levelLabels = {
+    closure: '緊急休館',
+    capacity: '容量調整',
+    venue: '場地公告',
+    campus: '一般資訊',
+  };
   let entries = Array.from(list.children, item => ({
-    id: Number(item.dataset.id), text: item.textContent, endsAt: item.dataset.endsAt ? Number(item.dataset.endsAt) : null,
+    id: Number(item.dataset.id),
+    kind: item.dataset.kind || 'campus',
+    text: item.textContent,
+    endsAt: item.dataset.endsAt ? Number(item.dataset.endsAt) : null,
   }));
 
-  function render(advance = false) {
+  function showMessage(text, direction) {
+    const previous = list.querySelector('.bulletin-current');
+    if (previous?.textContent === text) return;
+
+    const item = document.createElement('li');
+    item.className = 'bulletin-current';
+    item.textContent = text;
+    const slide = previous && !reducedMotion.matches;
+    list.classList.toggle('is-sliding', Boolean(slide));
+    if (!slide) {
+      list.replaceChildren(item);
+      return;
+    }
+
+    previous.className = 'bulletin-outgoing';
+    previous.setAttribute('aria-hidden', 'true');
+    list.dataset.slideDirection = direction;
+    list.replaceChildren(previous, item);
+    previous.addEventListener('animationend', () => {
+      previous.remove();
+      list.classList.remove('is-sliding');
+    }, { once: true });
+  }
+
+  function render(step = 0, direction = step > 0 ? 'left' : 'right') {
     clearTimeout(timer);
     const now = Date.now();
     const active = entries.filter(entry => !entry.endsAt || entry.endsAt > now);
     region.hidden = !active.length;
-    controls.hidden = active.length < 2;
-    pause.textContent = paused ? '繼續輪播' : '暫停輪播';
+    const canSwitch = active.length > 1;
+    list.tabIndex = canSwitch ? 0 : -1;
+    controls.hidden = !canSwitch;
+    pause.hidden = !canSwitch;
+    const pauseLabel = paused ? '繼續輪播' : '暫停輪播';
+    pause.setAttribute('aria-label', pauseLabel);
+    pause.title = pauseLabel;
+    pause.textContent = paused ? '▶' : '⏸';
     if (!active.length) {
+      list.classList.remove('is-sliding');
       list.replaceChildren();
       return;
     }
-    index = (index + Number(advance)) % active.length;
-    const item = document.createElement('li');
-    item.textContent = active[index].text;
-    list.replaceChildren(item);
-    position.textContent = (index + 1) + ' / ' + active.length;
+    const index = active.findIndex(entry => entry.id === currentId);
+    const selectedIndex = index < 0 ? 0 : (index + step + active.length) % active.length;
+    const selected = active[selectedIndex];
+    currentId = selected.id;
+    const kind = levelLabels[selected.kind] ? selected.kind : 'campus';
+    region.dataset.kind = kind;
+    if (level) level.textContent = levelLabels[kind];
+    if (position) position.textContent = (selectedIndex + 1) + ' / ' + active.length;
+    showMessage(selected.text, direction);
 
     const expiries = active.filter(entry => entry.endsAt).map(entry => entry.endsAt - now);
     const nextExpiry = expiries.length ? Math.min(...expiries) : Infinity;
-    const rotate = !paused && active.length > 1;
-    if (rotate || Number.isFinite(nextExpiry)) {
-      timer = setTimeout(() => render(rotate && nextExpiry > 6000),
-        Math.min(nextExpiry, rotate ? 6000 : 2147483647));
+    if (!paused && !drag && canSwitch && nextExpiry > rotationMs) {
+      timer = setTimeout(() => render(1, 'right'), rotationMs);
+    } else if (Number.isFinite(nextExpiry)) {
+      timer = setTimeout(() => render(), Math.min(nextExpiry, 2147483647));
     }
   }
 
+  prev?.addEventListener('click', () => render(-1, 'right'));
+  next?.addEventListener('click', () => render(1, 'left'));
   pause.addEventListener('click', () => {
     paused = !paused;
     render();
   });
-  next.addEventListener('click', () => render(true));
+  list.addEventListener('keydown', event => {
+    if (pause.hidden || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    render(event.key === 'ArrowRight' ? 1 : -1);
+  });
+  list.addEventListener('pointerdown', event => {
+    if (pause.hidden || !event.isPrimary || event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
+    list.setPointerCapture(event.pointerId);
+    render();
+  });
+  document.addEventListener('pointerup', event => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag = null;
+    if (Math.abs(dx) >= swipeDistance && Math.abs(dx) > Math.abs(dy)) {
+      render(dx < 0 ? 1 : -1);
+    } else {
+      render();
+    }
+  });
+  document.addEventListener('pointercancel', event => {
+    if (drag?.id !== event.pointerId) return;
+    drag = null;
+    render();
+  });
+  window.addEventListener('blur', () => {
+    if (!drag) return;
+    drag = null;
+    render();
+  });
   document.addEventListener('dashboard-bulletins', event => {
     if (!Array.isArray(event.detail) || JSON.stringify(entries) === JSON.stringify(event.detail)) return;
     entries = event.detail;
-    index = 0;
+    currentId = undefined;
     render();
   });
   render();
