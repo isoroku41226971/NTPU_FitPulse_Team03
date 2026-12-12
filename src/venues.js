@@ -15,6 +15,59 @@ function seedVenues() {
 
 const availabilityOptions = ['開放中', '課程使用中', '維護中'];
 const closedAvailabilityOptions = ['課程使用中', '維護中'];
+const CLOSURE_NOTICE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+
+function applyScheduledClosures(now) {
+  const changes = db.prepare(`
+    UPDATE venues AS v
+    SET availability = s.availability, availability_changed_at = s.starts_at,
+        closure_reason = s.reason, closure_until = s.ends_at,
+        temporary_capacity = NULL, temporary_capacity_until = NULL, temporary_capacity_reason = NULL
+    FROM venue_closure_schedules s
+    WHERE v.venue_id = s.venue_id AND v.availability = '開放中'
+      AND s.starts_at <= ? AND s.ends_at > ?
+  `).run(now, now).changes;
+  db.prepare('DELETE FROM venue_closure_schedules WHERE starts_at <= ?').run(now);
+  return changes;
+}
+
+function scheduleVenueClosure(id, { availability, reason, startsAt, endsAt }) {
+  return db.prepare(`
+    INSERT INTO venue_closure_schedules (venue_id, availability, reason, starts_at, ends_at)
+    SELECT venue_id, ?, ?, ?, ? FROM venues WHERE venue_id = ? AND availability = '開放中'
+    ON CONFLICT(venue_id) DO UPDATE SET availability = excluded.availability,
+      reason = excluded.reason, starts_at = excluded.starts_at, ends_at = excluded.ends_at
+  `).run(availability, reason, startsAt, endsAt, id).changes > 0;
+}
+
+function listVenueClosureSchedules() {
+  return db.prepare(`
+    SELECT s.*, v.name FROM venue_closure_schedules s JOIN venues v USING (venue_id)
+    WHERE v.availability = '開放中' ORDER BY s.starts_at, s.venue_id
+  `).all();
+}
+
+function nextVenueClosureScheduleEvent(now) {
+  return db.prepare(`
+    SELECT MIN(CASE WHEN starts_at > ? THEN starts_at - ? ELSE starts_at END) AS next_at
+    FROM venue_closure_schedules WHERE starts_at > ?
+  `).get(now + CLOSURE_NOTICE_WINDOW_MS, CLOSURE_NOTICE_WINDOW_MS, now).next_at ?? Infinity;
+}
+
+function cancelVenueClosureSchedule(id) {
+  db.prepare('DELETE FROM venue_closure_schedules WHERE venue_id = ?').run(id);
+}
+
+const syncVenueClosuresTransaction = db.transaction(now => {
+  const changes = db.prepare(`
+    UPDATE venues
+    SET availability = '開放中', availability_changed_at = closure_until,
+        closure_reason = NULL, closure_until = NULL
+    WHERE closure_until <= ? AND availability <> '開放中'
+  `).run(now).changes + applyScheduledClosures(now);
+  return changes > 0;
+});
+const syncVenueClosures = (now = Date.now()) => syncVenueClosuresTransaction.immediate(now);
 
 function expireTemporaryCapacities(now = Date.now()) {
   return db.prepare(`
@@ -31,8 +84,10 @@ function expireTemporaryCapacities(now = Date.now()) {
 function setAvailability(id, value) {
   return db.prepare(`
     UPDATE venues SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
+      closure_reason = CASE WHEN availability <> ? THEN NULL ELSE closure_reason END,
+      closure_until = CASE WHEN availability <> ? THEN NULL ELSE closure_until END,
       availability = ? WHERE venue_id = ?
-  `).run(value, Date.now(), value, id).changes;
+  `).run(value, Date.now(), value, value, value, id).changes;
 }
 
 function closeAllOpenVenues() {
@@ -56,13 +111,15 @@ function setTemporaryCapacity(id, limit, options = {}) {
   `).run(limit, until, reason, id, limit, limit).changes;
 }
 
-function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
+function writeVenueStatus(id, { mode, closedReason = null, temporaryCapacity = null, reason = '', until = null }) {
   const now = Date.now();
   if (mode === 'open') {
     return db.prepare(`
       UPDATE venues
       SET availability_changed_at = CASE WHEN availability <> '開放中' THEN ? ELSE availability_changed_at END,
           availability = '開放中',
+          closure_reason = NULL,
+          closure_until = NULL,
           temporary_capacity = NULL,
           temporary_capacity_until = NULL,
           temporary_capacity_reason = NULL
@@ -75,17 +132,21 @@ function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = nul
       UPDATE venues
       SET availability_changed_at = CASE WHEN availability <> ? THEN ? ELSE availability_changed_at END,
           availability = ?,
+          closure_reason = ?,
+          closure_until = ?,
           temporary_capacity = NULL,
           temporary_capacity_until = NULL,
           temporary_capacity_reason = NULL
       WHERE venue_id = ?
-    `).run(closedReason, now, closedReason, id).changes;
+    `).run(closedReason, now, closedReason, reason, until, id).changes;
   }
   if (mode === 'reduced') {
     return db.prepare(`
       UPDATE venues
       SET availability_changed_at = CASE WHEN availability <> '開放中' THEN ? ELSE availability_changed_at END,
           availability = '開放中',
+          closure_reason = NULL,
+          closure_until = NULL,
           temporary_capacity = ?,
           temporary_capacity_until = ?,
           temporary_capacity_reason = ?
@@ -95,14 +156,22 @@ function setVenueStatus(id, { mode, closedReason = null, temporaryCapacity = nul
   return 0;
 }
 
+const setVenueStatusTransaction = db.transaction((id, options) => {
+  const changes = writeVenueStatus(id, options);
+  if (changes) cancelVenueClosureSchedule(id);
+  return changes;
+});
+const setVenueStatus = (id, options) => setVenueStatusTransaction.immediate(id, options);
+
 function listVenues(now = Date.now()) {
+  syncVenueClosures(now);
   expireTemporaryCapacities(now);
   return db.prepare(`
     SELECT v.venue_id, v.name, v.capacity AS standard_capacity,
            COALESCE(v.temporary_capacity, v.capacity) AS capacity,
            v.current_count, v.availability, v.temporary_capacity,
            v.temporary_capacity_until, v.temporary_capacity_reason,
-           v.availability_changed_at,
+           v.availability_changed_at, v.closure_reason, v.closure_until,
            a.message AS announcement, a.expires_at AS announcement_expires_at
     FROM venues v LEFT JOIN venue_announcements a
       ON a.venue_id = v.venue_id AND a.expires_at > ?
@@ -111,11 +180,15 @@ function listVenues(now = Date.now()) {
     // Compare exact occupancy before rounding any display values.
     const ratio = venue.current_count / venue.capacity;
     const crowd = ratio >= 0.9 ? 'red' : ratio >= 0.6 ? 'yellow' : 'green';
-    const canEnter = venue.availability === '開放中' && venue.current_count < venue.capacity;
-    const admission = venue.availability === '開放中'
-      ? (canEnter ? '開放中 · 可入場' : '開放中 · 已滿')
-      : venue.availability;
-    const label = venue.current_count >= venue.capacity
+    const closed = venue.availability !== '開放中';
+    const reduced = !closed && venue.temporary_capacity !== null;
+    const displayStatus = closed ? (venue.availability === '維護中' ? 'maintenance' : 'closed') : (reduced ? 'reduced' : 'open');
+    const canEnter = !closed && venue.current_count < venue.capacity;
+    const openStatus = reduced ? '維修縮減' : '開放中';
+    const admission = closed
+      ? (displayStatus === 'maintenance' ? '維護中 · 停止入場' : (venue.closure_reason ? '暫停開放' : '暫停開放 · 課程使用中'))
+      : openStatus + (canEnter ? ' · 可入場' : ' · 已滿');
+    const label = closed ? '暫停入場' : venue.current_count >= venue.capacity
       ? '已達容量上限'
       : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
     const changedAt = venue.availability_changed_at;
@@ -126,7 +199,9 @@ function listVenues(now = Date.now()) {
       if (venue.temporary_capacity_reason) maintenanceLabel += `（${venue.temporary_capacity_reason}）`;
       if (untilLabel) maintenanceLabel += ` · 預計 ${untilLabel} 自動恢復`;
     }
-    return { ...venue, canEnter, admission, crowd, label,
+    return { ...venue, canEnter, admission, crowd, label, display_status: displayStatus,
+      reopen_at: venue.closure_until,
+      reopen_label: venue.closure_until === null ? null : `預計 ${displayTaipeiMinute(venue.closure_until)} 恢復開放`,
       temporary_capacity_until_label: untilLabel,
       temporary_capacity_label: maintenanceLabel,
       availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };
@@ -141,6 +216,11 @@ module.exports = {
   setAvailability,
   setTemporaryCapacity,
   setVenueStatus,
+  syncVenueClosures,
+  scheduleVenueClosure,
+  listVenueClosureSchedules,
+  nextVenueClosureScheduleEvent,
+  CLOSURE_NOTICE_WINDOW_MS,
   expireTemporaryCapacities,
   closeAllOpenVenues,
 };

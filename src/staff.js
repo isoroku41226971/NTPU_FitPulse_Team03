@@ -4,6 +4,7 @@
 const express = require('express');
 const { listVenues, availabilityOptions, closedAvailabilityOptions, setAvailability, setTemporaryCapacity, setVenueStatus, closeAllOpenVenues } = require('./venues');
 const { db } = require('./db');
+const { listVenueClosureSchedules, scheduleVenueClosure, syncVenueClosures } = require('./venues');
 const { notifyVenuesChanged } = require('./live');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
@@ -31,6 +32,8 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
   res.status(status).render('staff/index', {
     title: '櫃台專區',
     venues,
+    closureSchedules: new Map(listVenueClosureSchedules().map(item => [item.venue_id, item])),
+    venueStatusNow: Date.now(),
     availabilityOptions,
     closedAvailabilityOptions,
     students: listStudents(),
@@ -72,6 +75,8 @@ router.post('/closing/start', (req, res) => {
 });
 
 router.post('/venues/:id/status', (req, res) => {
+  const now = Date.now();
+  syncVenueClosures(now);
   const id = parseId(req.params.id);
   if (!id || !db.prepare('SELECT 1 FROM venues WHERE venue_id = ?').get(id)) {
     return renderDesk(res, { status: 404, error: '找不到這個場地' });
@@ -85,9 +90,23 @@ router.post('/venues/:id/status', (req, res) => {
   } else if (mode === 'closed') {
     const closedReason = req.body?.closed_availability;
     if (!closedAvailabilityOptions.includes(closedReason)) {
-      return renderDesk(res, { status: 400, error: '請選擇有效的停止開放原因。' });
+      return renderDesk(res, { status: 400, error: '請選擇有效的停開類型。' });
     }
-    setVenueStatus(id, { mode: 'closed', closedReason });
+    const reason = typeof req.body?.closure_reason === 'string' ? req.body.closure_reason.trim() : '';
+    const startInput = req.body?.closure_starts;
+    const startsAt = startInput === undefined ? now : parseTaipeiMinute(startInput);
+    const until = parseTaipeiMinute(req.body?.closure_until);
+    if (!reason || reason.length > 120 || startsAt === null || until === null || until <= Math.max(now, startsAt)) {
+      return renderDesk(res, { status: 400, error: '請填寫 1–120 字停開原因及有效起訖時間，恢復時間須晚於開始時間與現在。' });
+    }
+    if (startsAt > now) {
+      if (!scheduleVenueClosure(id, { availability: closedReason, reason, startsAt, endsAt: until })) {
+        return renderDesk(res, { status: 409, error: '場地目前已停開。請先恢復開放，再設定新的停開排程。' });
+      }
+      notifyVenuesChanged();
+      return res.redirect(303, '/staff#venue-status');
+    }
+    setVenueStatus(id, { mode: 'closed', closedReason, reason, until });
   } else {
     const limit = parseId(req.body?.temporary_capacity);
     const reasonRaw = typeof req.body?.temporary_capacity_reason === 'string'
@@ -186,7 +205,10 @@ router.post('/check-in', (req, res) => {
   }
   const result = checkIn(username, venueId);
   if (result.error === 'closed') {
-    return renderDesk(res, { status: 409, error: result.venue.name + '目前' + result.venue.availability + '，暫停入場', values });
+    const { name, availability, closure_reason: reason } = result.venue;
+    const state = availability === '課程使用中' && reason ? '暫停開放' : availability;
+    const details = reason ? `（${reason}）` : '';
+    return renderDesk(res, { status: 409, error: `${name}目前${state}，暫停入場${details}`, values });
   }
   if (result.error === 'unknown-student') {
     return renderDesk(res, { status: 400, error: '查無此學生帳號', values });
