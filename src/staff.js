@@ -5,6 +5,7 @@ const express = require('express');
 const { listVenues, availabilityOptions, setAvailability, setTemporaryCapacity } = require('./venues');
 const { db } = require('./db');
 const { notifyVenuesChanged } = require('./live');
+const { refreshHolds } = require('./holds');
 const { listStudents, listOpenVisits, getVisit, checkIn, checkOut } = require('./visits');
 const { staffReports, pendingReportCount } = require('./reports');
 const { parseTaipeiMinute, displayTaipeiMinute } = require('./taipei-time');
@@ -32,6 +33,8 @@ function parseId(value) {
 
 // `values` keeps the staff member's choices when the page is shown again with an error.
 function renderDesk(res, { status = 200, message = null, error = null, values = {} } = {}) {
+  // Held places (FP-53): viewing the desk passes on holds past their 10 minutes.
+  if (refreshHolds()) notifyVenuesChanged();
   res.status(status).render('staff/index', {
     title: '櫃台專區',
     venues: listVenues(),
@@ -47,6 +50,8 @@ function renderDesk(res, { status = 200, message = null, error = null, values = 
 }
 
 function renderCheckPage(res, { status = 200, message = null, error = null, values = {} } = {}) {
+  // Held places (FP-53): the check page also passes on holds past their 10 minutes.
+  if (refreshHolds()) notifyVenuesChanged();
   res.status(status).render('staff/check', {
     title: '進出場登記',
     venues: listVenues(),
@@ -198,6 +203,15 @@ router.post('/check-in', (req, res) => {
     return renderTarget(res, {
       status: 409,
       error: `${result.user.display_name} 今天已 check-in ${result.used} 次，已達每日上限 ${result.limit} 次，明天才能再 check-in`,
+      values,
+    });
+  }
+  if (result.error === 'reserved') {
+    const [first] = result.holds;
+    return renderTarget(res, {
+      status: 409,
+      error: `${result.venue.name}的空位保留給候補學生${result.holds.map(h => h.display_name).join('、')}，`
+        + `${first.held_until_label} 前未報到才會釋出（${result.venue.current_count} / ${result.venue.capacity} 人）`,
       values,
     });
   }
