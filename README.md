@@ -48,6 +48,16 @@ Open http://localhost:3000. To use another port: `PORT=3001 npm start` (PowerShe
 - The database is created automatically at `data/fitpulse.db`. To start fresh, stop the server and delete `data/`.
 - http://localhost:3000/health returns `{"status":"ok"}`.
 
+## Render 網頁版使用 Windows PC/SC 讀卡機
+
+本機版讀卡和鍵盤型 USB 讀卡機仍可依原方式操作。透過 Render 網頁使用 EZ100PU 等 PC/SC 讀卡機時，請在**同一台插著讀卡機的 Windows 電腦**安裝 Node.js、讀卡機驅動並取得這個專案。
+
+1. 在專案目錄執行 `npm install`，再執行 `npm run reader:local`。將視窗保持開啟。
+2. 用桌面 Chrome 開啟 FitPulse Render 網站，以登記站帳號登入。輸入連線程式顯示的配對碼並按「連接本機讀卡機」。若 Chrome 詢問本機網路權限，允許 FitPulse 存取。
+3. 選擇進場、離場或綁卡，再插入相容的晶片卡。關閉連線程式後，重新啟動會產生新配對碼。
+
+連線程式只在 `127.0.0.1:43197` 接受這個 FitPulse Render 網址的配對請求。請勿分享配對碼。EZ100PU 只能讀接觸式晶片卡。
+
 ## Staff peak-hour chart (FP-57)
 
 Run `npm run seed:peak-hours` to populate the previous four complete Taipei calendar weeks with fictional check-in and check-out times. The command replaces only the chart's synthetic history. Sign in as staff and open **尖峰人潮圖** in the staff portal (`/staff/peak-hours`). Select a venue to see average concurrent attendance by weekday and hour. The page shows an empty state before seeding.
