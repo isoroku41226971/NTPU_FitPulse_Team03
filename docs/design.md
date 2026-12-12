@@ -32,7 +32,7 @@ Agreed by the PO on 2026-12-10. Stories in Jira (key `FP`) refer to these rules 
 
 ## Waitlist and fair use (Sprint 2)
 
-1. A student can join a venue's waitlist only when it is full, once per venue.
+1. A student can join a venue's waitlist only when it is open and full (using the temporary capacity if staff set one), once per venue, and not while already inside that venue. A student may wait for several venues and may leave a waitlist; joining again puts them at the end. When a waiting student is checked in to that venue, their entry ends. The queue order is the order of joining.
 2. When someone checks out, the freed place is **held for the first person on the waitlist**, who gets an in-app notification. Nobody else can use a held place.
 3. The notified student has 10 minutes to check in at the front desk; after that the hold passes to the next person.
 4. Expiry is checked whenever the venue is viewed or changed (no background scheduler), so tests can use a fake clock.

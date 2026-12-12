@@ -67,6 +67,9 @@ const checkInTransaction = db.transaction((username, venueId) => {
   if (venue.current_count >= venue.capacity) return { error: 'full', user, venue };
   db.prepare('UPDATE venues SET current_count = current_count + 1 WHERE venue_id = ?').run(venue.venue_id);
   const info = db.prepare('INSERT INTO visits (user_id, venue_id) VALUES (?, ?)').run(user.user_id, venue.venue_id);
+  // Waitlist (FP-51): a student who is now inside no longer waits for this venue.
+  db.prepare(`UPDATE waitlist_entries SET status = 'done', ended_at = datetime('now', 'localtime')
+    WHERE user_id = ? AND venue_id = ? AND status IN ('waiting', 'held')`).run(user.user_id, venue.venue_id);
   return { visit: getVisit(info.lastInsertRowid) };
 });
 
