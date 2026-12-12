@@ -3,9 +3,12 @@ const path = require('path');
 const express = require('express');
 const { db } = require('./db');
 const { seedDemoUsers } = require('./users');
-const { seedVenues } = require('./venues');
-const { router: authRouter, loadUser, requireStaff } = require('./auth');
+const { seedVenues, listVenues } = require('./venues');
+const { router: authRouter, loadUser, requireStaff, requireStudent, requireKiosk } = require('./auth');
 const staffRouter = require('./staff');
+const { studentCardRouter } = require('./cards');
+const { kioskRouter } = require('./kiosk');
+const { cardReaderRouter } = require('./pcsc-bridge');
 const { studentReports } = require('./reports');
 const { router: liveRouter } = require('./live');
 const { router: waitlistRouter, renderDashboard, dashboardMessage } = require('./waitlist');
@@ -27,6 +30,9 @@ app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use(loadUser);
 app.use(authRouter);
 app.use('/reports', studentReports);
+app.use('/card', requireStudent, studentCardRouter);
+app.use('/kiosk', requireKiosk, kioskRouter);
+app.use('/card-reader', cardReaderRouter);
 
 app.get('/', (req, res) => {
   renderDashboard(req, res, { message: dashboardMessage(req) });

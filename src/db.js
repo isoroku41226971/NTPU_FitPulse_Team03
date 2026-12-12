@@ -194,6 +194,18 @@ db.exec(`
     ON venue_setting_logs (changed_at DESC, log_id DESC);
   CREATE INDEX IF NOT EXISTS venue_setting_logs_venue
     ON venue_setting_logs (venue_id, setting_type, changed_at DESC);
+  CREATE TABLE IF NOT EXISTS kiosk_accounts (
+    kiosk_id      INTEGER PRIMARY KEY AUTOINCREMENT,
+    username      TEXT    NOT NULL UNIQUE,
+    display_name  TEXT    NOT NULL,
+    password_hash TEXT    NOT NULL,
+    created_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
+  CREATE TABLE IF NOT EXISTS student_cards (
+    user_id  INTEGER PRIMARY KEY REFERENCES users(user_id),
+    card_uid TEXT    NOT NULL UNIQUE,
+    bound_at TEXT    NOT NULL DEFAULT (datetime('now', 'localtime'))
+  );
 `);
 
 // Waitlist (FP-51, S7). One row per time a student joins a venue's waitlist.
