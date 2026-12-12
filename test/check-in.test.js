@@ -204,7 +204,7 @@ test('only staff can check in: students get 403 and visitors go to the login pag
 });
 
 test('the front-desk page shows the form, the venues and an empty list', async () => {
-  const response = await get('/staff', staff01);
+  const response = await get('/staff/check', staff01);
   assert.equal(response.status, 200);
   const html = await response.text();
   assert.ok(html.includes('action="/staff/check-in"'));

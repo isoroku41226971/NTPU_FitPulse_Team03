@@ -148,7 +148,7 @@ test('S4-07: failed count update rolls back the departure timestamp', () => {
 
 test('S4-08: each open visit has its own accessible check-out form', async () => {
   const visit = checkIn('student01', 1).visit;
-  const html = await fetch(base + '/staff', { headers: { Cookie: staff01 } }).then(r => r.text());
+  const html = await fetch(base + '/staff/check', { headers: { Cookie: staff01 } }).then(r => r.text());
   assert.match(html, /action="\/staff\/check-out"/);
   assert.ok(html.includes(`name="visit_id" value="${visit.visit_id}"`));
   assert.match(html, /aria-label="為 student01 辦理 Check-out"/);
