@@ -187,6 +187,7 @@ message and the dashboard remained 0. No console errors on the success tab.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | S23-01 | S23 / FP-78 (FP-81) | 將羽球場切為「維護中」並發布涵蓋目前時間的「場地可能停開」排程，檢視免登入首頁 | 羽球場卡片顯示「預計 HH:MM 恢復開放」，恢復開放或到期後消失 | 羽球場卡片正確顯示「預計 HH:MM 恢復開放」；SSE 同步與到期消失由 `test/reopen-favorites.test.js` 驗證通過 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
 | S23-02 | S23 / FP-78 (FP-81) | 免登入在首頁點擊「排球場」收藏按鈕，檢查卡片順序並按 F5 重新整理 | 排球場移至看板第一位，重新整理後仍保留置頂順序 | 點擊收藏後排球場立即移至第 1 張卡片（`data-venue-id="4"`），重整後仍維持第 1 位 | Pass | 彭權毅 / 2026-12-12 | [預計恢復時間與常用場地置頂](evidence/s23/s23-01-reopen-and-pin.jpg) |
+
 ## S21 / FP-67 驗收測試紀錄 (FP-69) — 2026-12-12
 
 在 PR #23（`codex/FP-67-staff-workflow` commit `2f2e51a`）本機獨立執行：`npm test` 74/74 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。
