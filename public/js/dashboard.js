@@ -59,11 +59,67 @@
       const expiry = Number(announcement.dataset.expiresAt);
       announcement.hidden = expiry <= now || !announcement.textContent.trim();
       if (!announcement.hidden) nextExpiry = Math.min(nextExpiry, expiry);
+      // S23: an expected reopening time disappears once it has passed.
+      const reopen = card.querySelector('.venue-reopen');
+      const reopenAt = Number(reopen.dataset.reopenAt);
+      reopen.hidden = !reopenAt || reopenAt <= now || !reopen.textContent.trim();
+      if (!reopen.hidden) nextExpiry = Math.min(nextExpiry, reopenAt);
     }
     if (Number.isFinite(nextExpiry)) {
       expiryTimer = setTimeout(updateAnnouncementVisibility, Math.min(nextExpiry - now, 2147483647));
     }
   }
+
+  // S23: favourite venues are kept in this browser and listed first.
+  const grid = document.querySelector('.venue-grid');
+  const favoriteKey = 'fitpulse:favorite-venues';
+  function readFavorites() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(favoriteKey) || '[]');
+      return new Set(Array.isArray(saved) ? saved.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  }
+  let favorites = readFavorites();
+  function saveFavorites() {
+    try { localStorage.setItem(favoriteKey, JSON.stringify([...favorites])); } catch { /* storage unavailable */ }
+  }
+  function applyFavorites() {
+    const ordered = [...cards].sort((a, b) => {
+      const favA = favorites.has(a.dataset.venueId) ? 0 : 1;
+      const favB = favorites.has(b.dataset.venueId) ? 0 : 1;
+      return favA - favB || Number(a.dataset.order) - Number(b.dataset.order);
+    });
+    for (const card of ordered) {
+      const isFavorite = favorites.has(card.dataset.venueId);
+      card.classList.toggle('is-favorite', isFavorite);
+      const button = card.querySelector('.venue-favorite');
+      const name = card.querySelector('h2').textContent;
+      const label = (isFavorite ? '取消收藏' : '收藏') + name;
+      button.hidden = false;
+      button.setAttribute('aria-pressed', String(isFavorite));
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.querySelector('span').textContent = isFavorite ? '★' : '☆';
+      grid.appendChild(card);
+    }
+  }
+  grid.addEventListener('click', event => {
+    const button = event.target.closest('.venue-favorite');
+    if (!button) return;
+    const id = button.closest('.venue-card').dataset.venueId;
+    if (favorites.has(id)) favorites.delete(id); else favorites.add(id);
+    saveFavorites();
+    applyFavorites();
+    button.focus();
+  });
+  window.addEventListener('storage', event => {
+    if (event.key !== favoriteKey) return;
+    favorites = readFavorites();
+    applyFavorites();
+  });
+  applyFavorites();
 
   document.getElementById('venue-filter').hidden = false;
   availableOnly.addEventListener('change', applyFilter);
@@ -113,6 +169,9 @@
 
     card.querySelector('.crowd-label').textContent = venue.label;
     card.querySelector('.venue-admission').textContent = venue.admission;
+    const reopen = card.querySelector('.venue-reopen');
+    reopen.dataset.reopenAt = venue.reopen_at || '';
+    reopen.textContent = venue.reopen_label || '';
     const changed = card.querySelector('.venue-changed');
     changed.hidden = !venue.availability_changed_label;
     changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';
