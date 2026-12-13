@@ -1,5 +1,6 @@
+<% const t = locals.t || (key => key); %>
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="<%= locals.lang === 'en' ? 'en' : 'zh-Hant' %>">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -13,10 +14,10 @@
 <body>
   <header class="site-header">
     <% const currentUser = locals.currentUser; %>
-    <nav class="site-header-nav" aria-label="主導覽">
+    <nav class="site-header-nav" aria-label="<%= t('nav.main') %>">
       <% if (currentUser && currentUser.role === 'student') { %>
         <button id="student-drawer-trigger" type="button" aria-controls="student-drawer" aria-expanded="false" aria-haspopup="dialog">
-          <span aria-hidden="true">☰</span> 學生選單
+          <span aria-hidden="true">☰</span> <%= t('nav.studentMenu') %>
         </button>
       <% } %>
       <% if (currentUser && currentUser.role === 'staff') { %>
@@ -29,20 +30,23 @@
           <a href="/staff">櫃台專區</a>
         <% } %>
       <% } %>
-      <a href="/">首頁</a>
+      <a href="/"><%= t('nav.home') %></a>
       <% if (currentUser && currentUser.role === 'kiosk') { %>
         <a href="/kiosk">學生登記站</a>
       <% } %>
     </nav>
     <a class="brand" href="/">NTPU FitPulse</a>
     <div class="site-header-account">
+      <% if (locals.langSwitch) { %>
+        <a class="lang-switch" href="<%= langSwitch.href %>" lang="<%= langSwitch.lang === 'en' ? 'en' : 'zh-Hant' %>" aria-label="<%= t('nav.switchLabel') %>"><%= t('nav.switchText') %></a>
+      <% } %>
       <% if (currentUser) { %>
         <span class="nav-user"><%= currentUser.name %></span>
         <form class="nav-logout" method="post" action="/logout">
-          <button type="submit">登出</button>
+          <button type="submit"><%= t('nav.logout') %></button>
         </form>
       <% } else { %>
-        <a href="/login">登入</a>
+        <a href="/login"><%= t('nav.login') %></a>
       <% } %>
     </div>
   </header>

@@ -1,19 +1,19 @@
 <%- include('partials/header') %>
 
-<% const bulletinLevels = { closure: '緊急休館', capacity: '容量調整', venue: '場地公告', campus: '一般資訊' }; %>
+<% const bulletinLevel = kind => t('bulletin.level.' + (['closure', 'capacity', 'venue', 'campus'].includes(kind) ? kind : 'campus')); %>
 <section id="dashboard-bulletins" data-kind="<%= bulletins[0]?.kind || 'campus' %>" aria-labelledby="bulletin-title" <%= bulletins.length ? '' : 'hidden' %>>
   <div class="bulletin-heading">
-    <h2 id="bulletin-title">最新公告</h2>
-    <span id="bulletin-level" class="bulletin-level"><%= bulletinLevels[bulletins[0]?.kind] || '一般資訊' %></span>
-    <% if (locals.currentUser?.role === 'staff') { %><a href="/staff/bulletins">管理公告</a><% } %>
+    <h2 id="bulletin-title"><%= t('bulletin.title') %></h2>
+    <span id="bulletin-level" class="bulletin-level"><%= bulletinLevel(bulletins[0]?.kind) %></span>
+    <% if (locals.currentUser?.role === 'staff') { %><a href="/staff/bulletins"><%= t('bulletin.manage') %></a><% } %>
     <div id="bulletin-controls" class="bulletin-controls" <%= bulletins.length < 2 ? 'hidden' : '' %>>
       <span id="bulletin-position" class="bulletin-position">1 / <%= Math.max(bulletins.length, 1) %></span>
-      <button id="bulletin-prev" type="button" aria-label="上一則公告" title="上一則公告">‹</button>
-      <button id="bulletin-next" type="button" aria-label="下一則公告" title="下一則公告">›</button>
-      <button id="bulletin-pause" type="button" aria-label="暫停輪播" title="暫停輪播">⏸</button>
+      <button id="bulletin-prev" type="button" aria-label="<%= t('bulletin.prev') %>" title="<%= t('bulletin.prev') %>">‹</button>
+      <button id="bulletin-next" type="button" aria-label="<%= t('bulletin.next') %>" title="<%= t('bulletin.next') %>">›</button>
+      <button id="bulletin-pause" type="button" aria-label="<%= t('bulletin.pause') %>" title="<%= t('bulletin.pause') %>">⏸</button>
     </div>
   </div>
-  <ul id="bulletin-items" aria-description="可左右滑動，或按左右方向鍵切換公告">
+  <ul id="bulletin-items" aria-description="<%= t('bulletin.swipe') %>">
     <% for (const item of bulletins) { %>
       <li data-id="<%= item.id %>" data-kind="<%= item.kind %>" data-ends-at="<%= item.endsAt ?? '' %>"><%= item.text %></li>
     <% } %>
@@ -22,7 +22,7 @@
 
 <% const upcomingClosures = bulletins.filter(item => item.upcoming); %>
 <section id="upcoming-closure-notices" class="notice" aria-labelledby="upcoming-closure-title" <%= upcomingClosures.length ? '' : 'hidden' %>>
-  <h2 id="upcoming-closure-title">近期停開通知</h2>
+  <h2 id="upcoming-closure-title"><%= t('upcoming.title') %></h2>
   <ul aria-live="polite">
     <% for (const item of upcomingClosures) { %>
       <li><%= item.text %></li>
@@ -33,10 +33,10 @@
 <section class="venue-dashboard" aria-labelledby="dashboard-title" data-student="<%= student %>">
   <div class="dashboard-header">
     <div class="dashboard-title-row">
-      <h1 id="dashboard-title">各場地人數看板</h1>
-      <span class="demo-label">Demo data · 虛構示範資料</span>
+      <h1 id="dashboard-title"><%= t('dashboard.title') %></h1>
+      <span class="demo-label"><%= t('dashboard.demo') %></span>
     </div>
-    <p class="dashboard-subtitle">出門前，先看看哪裡還有空間。免登入查看，櫃台 check-in / check-out 後自動更新。</p>
+    <p class="dashboard-subtitle"><%= t('dashboard.subtitle') %></p>
   <% if (message) { %><p class="notice notice-success" role="status"><%= message %></p><% } %>
   <% if (error) { %><p class="notice notice-error" role="alert"><%= error %></p><% } %>
   <% if (student) { %>
@@ -48,28 +48,28 @@
   </div>
   <div class="dashboard-toolbar">
     <div class="dashboard-toolbar-meta">
-      <p id="live-status" class="live-status" data-state="loading">○ 連線中…</p>
-      <p id="last-sync" class="last-sync" hidden>最後同步 <time></time><span id="stale-data" hidden>（資料可能已過期）</span></p>
+      <p id="live-status" class="live-status" data-state="loading"><%= t('live.connecting') %></p>
+      <p id="last-sync" class="last-sync" hidden><%= t('live.lastSync') %> <time></time><span id="stale-data" hidden><%= t('live.stale') %></span></p>
     </div>
     <div id="venue-filter" class="venue-filter" hidden>
-      <label><input id="available-only" type="checkbox"> 只看現在可入場的場地</label>
+      <label><input id="available-only" type="checkbox"> <%= t('filter.availableOnly') %></label>
     </div>
   </div>
   <div id="offline-banner" class="notice notice-stale" role="alert" hidden>
     <p class="offline-banner-text">
-      <strong>連線中斷，資料可能已過期</strong>
-      <span id="offline-banner-detail">目前保留最後一次有效人數，請勿視為即時資料。</span>
+      <strong><%= t('offline.title') %></strong>
+      <span id="offline-banner-detail"><%= t('offline.detail') %></span>
     </p>
-    <button id="reconnect-live" class="btn" type="button">重新連線</button>
+    <button id="reconnect-live" class="btn" type="button"><%= t('offline.reconnect') %></button>
   </div>
-  <ul class="crowd-legend" aria-label="擁擠度顏色說明">
-    <li class="crowd-legend-item crowd-green"><span class="legend-dot" aria-hidden="true"></span>低於 60%</li>
-    <li class="crowd-legend-item crowd-yellow"><span class="legend-dot" aria-hidden="true"></span>60% 至未滿 90%</li>
-    <li class="crowd-legend-item crowd-red"><span class="legend-dot" aria-hidden="true"></span>90% 以上</li>
+  <ul class="crowd-legend" aria-label="<%= t('legend.label') %>">
+    <li class="crowd-legend-item crowd-green"><span class="legend-dot" aria-hidden="true"></span><%= t('legend.green') %></li>
+    <li class="crowd-legend-item crowd-yellow"><span class="legend-dot" aria-hidden="true"></span><%= t('legend.yellow') %></li>
+    <li class="crowd-legend-item crowd-red"><span class="legend-dot" aria-hidden="true"></span><%= t('legend.red') %></li>
   </ul>
   <div id="no-available-venues" class="notice" hidden>
-    <p role="status">目前沒有可入場的場地。查看全部可確認額滿或暫停開放的原因。</p>
-    <button class="btn" id="show-all-venues" type="button">查看全部</button>
+    <p role="status"><%= t('empty.text') %></p>
+    <button class="btn" id="show-all-venues" type="button"><%= t('empty.showAll') %></button>
   </div>
   <div class="venue-grid">
     <% venues.forEach((venue, index) => { %>
@@ -80,40 +80,41 @@
               <img class="venue-sport-icon" src="/images/venues/venue-<%= venue.venue_id %>.png" alt="" width="64" height="64" decoding="async">
               <h2 id="venue-<%= venue.venue_id %>"><%= venue.name %></h2>
             </div>
-            <button class="venue-favorite" type="button" aria-pressed="false" aria-label="收藏<%= venue.name %>" title="收藏<%= venue.name %>" hidden>
+            <button class="venue-favorite" type="button" aria-pressed="false" aria-label="<%= t('venue.favorite') %><%= venue.name %>" title="<%= t('venue.favorite') %><%= venue.name %>" hidden>
               <span aria-hidden="true">☆</span>
             </button>
           </div>
           <p class="venue-admission"><%= venue.admission %></p>
           <div class="venue-closure">
-            <p class="venue-closure-title venue-closure-paused"><span aria-hidden="true">🔒</span> 暫停開放</p>
-            <p class="venue-closure-title venue-closure-maintenance"><span aria-hidden="true">🔧</span> 維護停開</p>
-            <p class="venue-closure-reason" <%= venue.closure_reason ? '' : 'hidden' %>><%= venue.closure_reason ? '停開原因：' + venue.closure_reason : '' %></p>
+            <p class="venue-closure-title venue-closure-paused"><span aria-hidden="true">🔒</span> <%= t('venue.paused') %></p>
+            <p class="venue-closure-title venue-closure-maintenance"><span aria-hidden="true">🔧</span> <%= t('venue.maintenance') %></p>
+            <p class="venue-closure-reason" <%= venue.closure_reason ? '' : 'hidden' %>><%= venue.closure_reason ? t('venue.closureReason') + venue.closure_reason : '' %></p>
             <p class="venue-reopen" data-reopen-at="<%= venue.reopen_at || '' %>" <%= venue.reopen_label ? '' : 'hidden' %>><%= venue.reopen_label || '' %></p>
           </div>
           <p class="venue-maintenance-note" data-restore-at="<%= venue.temporary_capacity_until || '' %>" <%= venue.temporary_capacity_label ? '' : 'hidden' %>><%= venue.temporary_capacity_label || '' %></p>
-          <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '' %></p>
+          <p class="venue-changed muted" <%= venue.availability_changed_label ? '' : 'hidden' %>><%= venue.availability_changed_label ? t('venue.changedSince') + venue.availability_changed_label : '' %></p>
           <p class="venue-announcement notice" data-expires-at="<%= venue.announcement_expires_at || '' %>" <%= venue.announcement ? '' : 'hidden' %>><%= venue.announcement %></p>
           <% const closed = venue.display_status === 'closed' || venue.display_status === 'maintenance'; %>
-          <p class="venue-count" aria-label="<%= venue.name %>：<%= closed ? '目前在場 ' + venue.current_count : venue.current_count + ' / ' + venue.capacity %> 人">
-            <strong><%= venue.current_count %></strong><span><%= closed ? ' 人' : ' / ' + venue.capacity + ' 人' %></span>
+          <% const countSuffix = closed ? t('venue.people') : ' / ' + venue.capacity + t('venue.people'); %>
+          <p class="venue-count" aria-label="<%= venue.name %><%= lang === 'en' ? ': ' : '：' %><%= closed ? t('venue.presentNow') : '' %><%= venue.current_count %><%= countSuffix %>">
+            <strong><%= venue.current_count %></strong><span><%= countSuffix %></span>
           </p>
-          <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %>使用人數"><%= venue.current_count %> / <%= venue.capacity %></meter>
-          <p class="venue-waitlist">候補 <span class="waitlist-count"><%= venue.waitlist_count %></span> 人</p>
+          <meter min="0" max="<%= venue.capacity %>" value="<%= Math.min(venue.current_count, venue.capacity) %>" aria-label="<%= venue.name %><%= t('venue.usage') %>"><%= venue.current_count %> / <%= venue.capacity %></meter>
+          <p class="venue-waitlist"><%= t('venue.waitlistBefore') %><span class="waitlist-count"><%= venue.waitlist_count %></span><%= t('venue.waitlistAfter') %></p>
           <p class="venue-held" <%= venue.held_count ? '' : 'hidden' %>><%= venue.held_label %></p>
           <% if (student) { const mine = waitlist.find(entry => entry.venue_id === venue.venue_id); %>
             <div class="waitlist-mine" <%= mine ? '' : 'hidden' %>>
               <% const held = mine && mine.status === 'held'; %>
-              <p class="waitlist-queued" <%= held ? 'hidden' : '' %>>你排第 <strong class="waitlist-position"><%= mine ? mine.position : '' %></strong> 位</p>
-              <p class="waitlist-held" <%= held ? '' : 'hidden' %>><strong>名額保留給你</strong>，請在 <strong class="waitlist-deadline"><%= held ? mine.held_until_label : '' %></strong> 前到櫃台 check-in</p>
+              <p class="waitlist-queued" <%= held ? 'hidden' : '' %>><%= t('waitlist.positionBefore') %><strong class="waitlist-position"><%= mine ? mine.position : '' %></strong><%= t('waitlist.positionAfter') %></p>
+              <p class="waitlist-held" <%= held ? '' : 'hidden' %>><strong><%= t('waitlist.heldBefore') %></strong><%= t('waitlist.heldMiddle') %><strong class="waitlist-deadline"><%= held ? mine.held_until_label : '' %></strong><%= t('waitlist.heldAfter') %></p>
               <form method="post" action="/waitlist/cancel">
                 <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
-                <button type="submit" class="btn" aria-label="取消<%= venue.name %>的候補">取消候補</button>
+                <button type="submit" class="btn" aria-label="<%= t('waitlist.cancelLabelBefore') %><%= venue.name %><%= t('waitlist.cancelLabelAfter') %>"><%= t('waitlist.cancel') %></button>
               </form>
             </div>
             <form class="waitlist-join" method="post" action="/waitlist" <%= !mine && venue.canJoinWaitlist ? '' : 'hidden' %>>
               <input type="hidden" name="venue_id" value="<%= venue.venue_id %>">
-              <button type="submit" class="btn" aria-label="加入<%= venue.name %>的候補">加入候補</button>
+              <button type="submit" class="btn" aria-label="<%= t('waitlist.joinLabelBefore') %><%= venue.name %><%= t('waitlist.joinLabelAfter') %>"><%= t('waitlist.join') %></button>
             </form>
           <% } %>
         </div>
