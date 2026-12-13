@@ -2,6 +2,9 @@
   const indicator = document.getElementById('report-notification');
   const badge = document.getElementById('staff-pending-badge');
   if (!indicator) return;
+  // English / Chinese (FP-108): the page's <html lang> picks the wording.
+  const english = document.documentElement.lang === 'en';
+  const pending = count => (english ? count + ' pending' : count + ' 件待處理');
 
   async function updateCount() {
     try {
@@ -10,8 +13,8 @@
       const { count } = await response.json();
       if (indicator.dataset.count !== String(count)) {
         indicator.dataset.count = count;
-        indicator.textContent = '（' + count + ' 件待處理）';
-        badge.textContent = count > 0 ? count + ' 件待處理' : '';
+        indicator.textContent = english ? ' (' + pending(count) + ')' : '（' + pending(count) + '）';
+        badge.textContent = count > 0 ? pending(count) : '';
       }
       indicator.hidden = false;
       badge.hidden = count === 0;

@@ -36,7 +36,7 @@ function parseId(value) {
 function renderDesk(res, { status = 200, message = null, error = null, values = {}, clearanceMode = false } = {}) {
   // Held places (FP-53): viewing the desk passes on holds past their 10 minutes.
   if (refreshHolds()) notifyVenuesChanged();
-  const venues = listVenues();
+  const venues = listVenues(Date.now(), res.locals.lang);
   const openVisits = listOpenVisits();
   const closedVenueIds = new Set(venues.filter(venue => venue.availability !== '開放中').map(venue => venue.venue_id));
   const clearanceVisits = openVisits.filter(visit => closedVenueIds.has(visit.venue_id));
@@ -66,7 +66,7 @@ function renderCheckPage(res, { status = 200, message = null, error = null, valu
   if (refreshHolds()) notifyVenuesChanged();
   res.status(status).render('staff/check', {
     title: '進出場登記',
-    venues: listVenues(),
+    venues: listVenues(Date.now(), res.locals.lang),
     students: listStudents(),
     openVisits: listOpenVisits(),
     reportCount: pendingReportCount(),

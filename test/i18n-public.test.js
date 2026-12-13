@@ -151,7 +151,7 @@ test('FP-105: live updates keep the language of the page', async () => {
   assert.match(messages[1].bulletins.map(item => item.text).join('\n'), /Volleyball Court is under maintenance, no entry: 地板維修/);
 });
 
-test('FP-105: login page and its errors follow the language; signed-in staff pages stay Chinese', async () => {
+test('FP-105: login page and its errors follow the language', async () => {
   const page = await (await get('/login?lang=en&next=%2Fstaff')).text();
   assert.match(page, /<h1>Log in<\/h1>/);
   assert.match(page, /<label for="username">Username<\/label>/);
@@ -161,12 +161,7 @@ test('FP-105: login page and its errors follow the language; signed-in staff pag
   assert.equal(wrong.status, 401);
   assert.match(await wrong.text(), /Incorrect username or password\./);
 
-  const ok = await fetch(base + '/login', form({ username: 'staff01', password: 'staff-demo' }, 'lang=en'));
-  const sid = ok.headers.getSetCookie().find(value => value.startsWith('sid=')).split(';')[0];
-  const staff = await (await get('/staff', sid + '; lang=en')).text();
-  assert.match(staff, /<html lang="zh-Hant">/);
-  assert.match(staff, /櫃台專區/);
-  assert.doesNotMatch(staff, /class="lang-switch"/);
+  // FP-108 extends the switch to the signed-in pages; test/i18n-staff.test.js covers them.
 });
 
 test('FP-105: a student sees the waitlist controls and messages in English', async () => {

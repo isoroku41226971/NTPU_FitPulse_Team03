@@ -102,7 +102,7 @@ function publicBulletins(now = Date.now(), lang = 'zh') {
 
 function renderSettings(res, { status = 200, error = null, editing = null } = {}) {
   const now = Date.now();
-  const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now);
+  const { activeClosures, openNotices, capacityNotices, upcomingClosures } = venueStatusBulletins(now, res.locals.lang);
   const items = db.prepare(`
     SELECT b.*, v.name AS venue_name FROM dashboard_bulletins b LEFT JOIN venues v USING (venue_id)
     WHERE b.withdrawn_at IS NULL ORDER BY b.ends_at <= ?, b.bulletin_id DESC
