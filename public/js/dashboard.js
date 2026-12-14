@@ -2,6 +2,24 @@
 // place. The server sends the whole venue list with the crowd colour and label
 // already worked out, so the colour thresholds live only in src/venues.js.
 (function () {
+  // English / Chinese (FP-105): the page's <html lang> picks the messages, and the live
+  // stream is asked for the same language. Chinese is the default.
+  const english = document.documentElement?.lang === 'en';
+  const words = english ? {
+    favorite: 'Favourite ', unfavorite: 'Remove favourite ', people: '', presentNow: 'Inside now ', separator: ': ',
+    closureReason: 'Reason: ', changedSince: 'Status since ', reconnect: 'Reconnect', notSynced: 'not yet updated',
+    staleDetail: synced => `Showing the last known counts (last updated ${synced}). Do not treat them as live.`,
+    disconnected: '○ Connection lost (data may be out of date)', reload: 'Reload the page to update venue data',
+    connecting: 'Connecting…', reconnecting: '○ Reconnecting…',
+    stillOffline: 'Still unable to connect. Showing the last known counts; please try again later.', live: '● Live',
+  } : {
+    favorite: '收藏', unfavorite: '取消收藏', people: ' 人', presentNow: '目前在場 ', separator: '：',
+    closureReason: '停開原因：', changedSince: '狀態自 ', reconnect: '重新連線', notSynced: '尚未同步',
+    staleDetail: synced => `目前保留最後一次有效人數（最後同步 ${synced}），請勿視為即時資料。`,
+    disconnected: '○ 連線中斷（資料可能已過期）', reload: '請重新整理以更新場地資料',
+    connecting: '連線中…', reconnecting: '○ 重新連線中…',
+    stillOffline: '仍無法連線，目前保留最後一次有效人數，請稍後再試。', live: '● 即時更新中',
+  };
   const upcomingClosures = document.getElementById('upcoming-closure-notices');
   document.addEventListener('dashboard-bulletins', event => {
     if (!upcomingClosures || !Array.isArray(event.detail)) return;
@@ -28,7 +46,7 @@
   const cards = [...document.querySelectorAll('.venue-card')];
   const snapshotKey = 'fitpulse:last-valid-venues';
   let lastValidSnapshot = null;
-  const clock = new Intl.DateTimeFormat('zh-TW', {
+  const clock = new Intl.DateTimeFormat(english ? 'en-GB' : 'zh-TW', {
     timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
 
@@ -116,7 +134,7 @@
       card.classList.toggle('is-favorite', isFavorite);
       const button = card.querySelector('.venue-favorite');
       const name = card.querySelector('h2').textContent;
-      const label = (isFavorite ? '取消收藏' : '收藏') + name;
+      const label = (isFavorite ? words.unfavorite : words.favorite) + name;
       button.hidden = false;
       button.setAttribute('aria-pressed', String(isFavorite));
       button.setAttribute('aria-label', label);
@@ -178,8 +196,8 @@
     card.dataset.venueStatus = venue.display_status;
 
     const closed = venue.display_status === 'closed' || venue.display_status === 'maintenance';
-    const suffix = closed ? ' 人' : ' / ' + venue.capacity + ' 人';
-    const summary = venue.name + '：' + (closed ? '目前在場 ' : '') + venue.current_count + suffix;
+    const suffix = closed ? words.people : ' / ' + venue.capacity + words.people;
+    const summary = venue.name + words.separator + (closed ? words.presentNow : '') + venue.current_count + suffix;
     const count = card.querySelector('.venue-count');
     count.setAttribute('aria-label', summary);
     count.querySelector('strong').textContent = venue.current_count;
@@ -194,7 +212,7 @@
     card.querySelector('.venue-admission').textContent = venue.admission;
     const closureReason = card.querySelector('.venue-closure-reason');
     closureReason.hidden = !venue.closure_reason;
-    closureReason.textContent = venue.closure_reason ? '停開原因：' + venue.closure_reason : '';
+    closureReason.textContent = venue.closure_reason ? words.closureReason + venue.closure_reason : '';
     const reopen = card.querySelector('.venue-reopen');
     reopen.dataset.reopenAt = venue.reopen_at || '';
     reopen.hidden = !venue.reopen_label;
@@ -206,7 +224,7 @@
     }
     const changed = card.querySelector('.venue-changed');
     changed.hidden = !venue.availability_changed_label;
-    changed.textContent = venue.availability_changed_label ? '狀態自 ' + venue.availability_changed_label : '';
+    changed.textContent = venue.availability_changed_label ? words.changedSince + venue.availability_changed_label : '';
     card.dataset.canEnter = String(venue.canEnter);
     // Waitlist (FP-51): the length is public; the join button shows only when the
     // venue is full and this student is not already waiting for it.
@@ -225,7 +243,7 @@
   function resetReconnectButton() {
     if (!reconnectBtn) return;
     reconnectBtn.disabled = false;
-    reconnectBtn.textContent = '重新連線';
+    reconnectBtn.textContent = words.reconnect;
   }
 
   function markDisconnected(customDetail) {
@@ -234,12 +252,11 @@
     if (dashboard) dashboard.classList.add('is-stale');
     if (offlineBanner) offlineBanner.hidden = false;
     if (offlineDetail) {
-      const syncedLabel = (syncTime && syncTime.textContent) || '尚未同步';
-      offlineDetail.textContent = customDetail
-        || `目前保留最後一次有效人數（最後同步 ${syncedLabel}），請勿視為即時資料。`;
+      const syncedLabel = (syncTime && syncTime.textContent) || words.notSynced;
+      offlineDetail.textContent = customDetail || words.staleDetail(syncedLabel);
     }
     resetReconnectButton();
-    setStatus('○ 連線中斷（資料可能已過期）', 'disconnected');
+    setStatus(words.disconnected, 'disconnected');
   }
 
   // A logged-in student's own queue positions are not in the public message, so ask
@@ -284,7 +301,7 @@
   }
 
   if (!('EventSource' in window)) {
-    setStatus('請重新整理以更新場地資料', 'manual');
+    setStatus(words.reload, 'manual');
     return;
   }
 
@@ -304,15 +321,15 @@
     if (manual) {
       if (reconnectBtn) {
         reconnectBtn.disabled = true;
-        reconnectBtn.textContent = '連線中…';
+        reconnectBtn.textContent = words.connecting;
       }
-      setStatus('○ 重新連線中…', 'reconnecting');
+      setStatus(words.reconnecting, 'reconnecting');
       reconnectTimer = setTimeout(() => {
-        markDisconnected('仍無法連線，目前保留最後一次有效人數，請稍後再試。');
+        markDisconnected(words.stillOffline);
       }, 5000);
     }
 
-    source = new EventSource('/events');
+    source = new EventSource(english ? '/events?lang=en' : '/events');
     source.onerror = () => {
       markDisconnected();
     };
@@ -342,7 +359,7 @@
       if (offlineBanner) offlineBanner.hidden = true;
       if (dashboard) dashboard.classList.remove('is-stale');
       resetReconnectButton();
-      setStatus('● 即時更新中', 'live');
+      setStatus(words.live, 'live');
     };
   }
 

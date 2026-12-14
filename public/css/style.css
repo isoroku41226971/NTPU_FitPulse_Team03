@@ -1075,6 +1075,7 @@ body:has(.staff-drawer[open]) { overflow: hidden; }
   font-size: .875rem;
 }
 .venue-card:is([data-venue-status="closed"], [data-venue-status="maintenance"]) .venue-count::before { content: "目前在場 "; }
+html[lang="en"] .venue-card:is([data-venue-status="closed"], [data-venue-status="maintenance"]) .venue-count::before { content: "Inside now "; }
 .venue-card:is([data-venue-status="closed"], [data-venue-status="maintenance"]) .venue-count strong { font-size: inherit; }
 .venue-card[data-venue-status="reduced"] .venue-admission { color: #374151; font-weight: 700; }
 .venue-mode-group {

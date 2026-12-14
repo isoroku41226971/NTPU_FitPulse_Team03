@@ -1,6 +1,7 @@
 const { db } = require('./db');
 const { displayTaipeiMinute, taipeiMinute } = require('./taipei-time');
 const { refreshHolds } = require('./holds');
+const { textFor, venueName } = require('./i18n');
 
 function seedVenues() {
   const insert = db.prepare(`
@@ -191,14 +192,16 @@ const setVenueStatusTransaction = db.transaction((id, options) => {
 const setVenueStatus = (id, options) => setVenueStatusTransaction.immediate(id, options);
 
 // Expected reopening (S23): same Taipei day shows only the time.
-function reopenLabel(reopenAt, now) {
+function reopenLabel(reopenAt, now, lang = 'zh') {
   const target = taipeiMinute(reopenAt);
   const sameDay = target.slice(0, 10) === taipeiMinute(now).slice(0, 10);
   const when = sameDay ? target.slice(11) : `${target.slice(5, 7)}/${target.slice(8, 10)} ${target.slice(11)}`;
-  return `預計 ${when} 恢復開放`;
+  return textFor(lang).reopen(when);
 }
 
-function listVenues(now = Date.now()) {
+// `lang` (FP-105) picks the language of the labels and venue names; Chinese by default.
+function listVenues(now = Date.now(), lang = 'zh') {
+  const words = textFor(lang);
   syncVenueClosures(now);
   expireTemporaryCapacities(now);
   // A paused venue reopens at the end time staff set on its status (FP-84) or, if none,
@@ -235,26 +238,25 @@ function listVenues(now = Date.now()) {
     const canEnter = !closed && taken < venue.capacity;
     // Waitlist (FP-51): only an open venue with no free place can be waited for.
     const canJoinWaitlist = !closed && taken >= venue.capacity;
-    const openStatus = reduced ? '維修縮減' : '開放中';
     const admission = closed
-      ? (displayStatus === 'maintenance' ? '維護中 · 停止入場' : (venue.closure_reason ? '暫停開放' : '暫停開放 · 課程使用中'))
-      : openStatus + (canEnter ? ' · 可入場' : venue.current_count < venue.capacity ? ' · 名額保留給候補' : ' · 已滿');
-    const held_label = venue.held_count ? `${venue.held_count} 個名額保留給候補中` : '';
-    const label = closed ? '暫停入場' : taken >= venue.capacity
-      ? (venue.current_count >= venue.capacity ? '已達容量上限' : '名額保留給候補')
-      : { green: '空間充裕', yellow: '較為擁擠', red: '接近滿額' }[crowd];
+      ? words.admissionClosed(displayStatus === 'maintenance', Boolean(venue.closure_reason))
+      : words.admissionOpen(words.openStatus(reduced),
+        canEnter ? 'enter' : venue.current_count < venue.capacity ? 'held' : 'full');
+    const held_label = venue.held_count ? words.heldLabel(venue.held_count) : '';
+    const label = words.crowdLabel(closed ? 'closed' : taken >= venue.capacity
+      ? (venue.current_count >= venue.capacity ? 'full' : 'held')
+      : crowd);
     const changedAt = venue.availability_changed_at;
     const untilLabel = venue.temporary_capacity_until ? displayTaipeiMinute(venue.temporary_capacity_until) : null;
     let maintenanceLabel = null;
     if (venue.temporary_capacity !== null && (venue.temporary_capacity_reason || untilLabel)) {
-      maintenanceLabel = `暫時降容至 ${venue.temporary_capacity} 人`;
-      if (venue.temporary_capacity_reason) maintenanceLabel += `（${venue.temporary_capacity_reason}）`;
-      if (untilLabel) maintenanceLabel += ` · 預計 ${untilLabel} 自動恢復`;
+      maintenanceLabel = words.reducedCapacity(venue.temporary_capacity, venue.temporary_capacity_reason, untilLabel);
     }
     const reopenAt = closed ? (venue.closure_until ?? reopenings.get(venue.venue_id) ?? null) : null;
-    return { ...venue, canEnter, canJoinWaitlist, admission, held_label, crowd, label, display_status: displayStatus,
+    return { ...venue, name: venueName(venue.name, lang), canEnter, canJoinWaitlist, admission, held_label, crowd, label,
+      display_status: displayStatus,
       reopen_at: reopenAt,
-      reopen_label: reopenAt === null ? null : reopenLabel(reopenAt, now),
+      reopen_label: reopenAt === null ? null : reopenLabel(reopenAt, now, lang),
       temporary_capacity_until_label: untilLabel,
       temporary_capacity_label: maintenanceLabel,
       availability_changed_label: changedAt === null ? null : displayTaipeiMinute(changedAt) };

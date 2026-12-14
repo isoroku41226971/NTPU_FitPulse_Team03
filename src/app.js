@@ -12,6 +12,7 @@ const { cardReaderRouter } = require('./pcsc-bridge');
 const { studentReports } = require('./reports');
 const { router: liveRouter } = require('./live');
 const { router: waitlistRouter, renderDashboard, dashboardMessage } = require('./waitlist');
+const { languageMiddleware, useVisitorLanguage } = require('./i18n');
 
 seedDemoUsers();
 seedVenues();
@@ -24,6 +25,10 @@ app.set('views', path.join(__dirname, '..', 'views'));
 app.use(express.urlencoded({ extended: false }));
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '..', 'public')));
+
+// English / Chinese switch for the public pages (FP-105): sets req.lang and the
+// `lang`, `t` and `langSwitch` template variables.
+app.use(languageMiddleware);
 
 // Login state (FP-15): sets req.user and the `currentUser` template variable on
 // every request, then adds GET /login, POST /login and POST /logout.
@@ -58,7 +63,8 @@ app.get('/health', (req, res) => {
 });
 
 app.use((req, res) => {
-  res.status(404).render('not-found', { title: '找不到頁面' });
+  useVisitorLanguage(req, res);
+  res.status(404).render('not-found', { title: res.locals.t('notFound.title') });
 });
 
 module.exports = app;
