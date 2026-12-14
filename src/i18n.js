@@ -1,17 +1,22 @@
-// English / Chinese switch for the public pages (FP-105, S27).
+// English / Chinese switch (FP-105 public pages, FP-108 staff and student pages).
 // Chinese stays the default. `?lang=en` or `?lang=zh` sets a `lang` cookie for a year;
-// the cookie keeps the choice on later pages. Only the public pages (the dashboard,
-// login and 404) follow the choice: staff, kiosk and other signed-in pages stay in
-// Chinese, so the middleware below forces `zh` everywhere else.
+// the cookie keeps the choice on later pages. Every page follows the choice except the
+// kiosk, which stays in Chinese until its English design is decided (FP-110).
 // Data stays in Chinese in the database (venue names, the availability values used by
 // the code); only what is shown is translated. Text typed by staff is shown as entered.
+//
+// t(key, vars) looks the key up in `strings` (named keys of the public pages), then in
+// the Chinese -> English phrase table of src/i18n-phrases.js (the staff and student pages
+// write the Chinese text itself as the key), then tries its patterns (messages and
+// stored values with numbers or names in them). Unknown text is shown unchanged.
+const { phrases, patterns } = require('./i18n-phrases');
 
 const LANGS = ['zh', 'en'];
 const LANG_COOKIE = 'lang';
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-// Paths whose pages are translated. POST /waitlist re-renders the dashboard.
-const PUBLIC_PATHS = /^\/(login|waitlist(\/.*)?)?$/;
+// Paths that stay in Chinese (FP-110 decides the kiosk later).
+const CHINESE_ONLY_PATHS = /^\/kiosk(\/|$)/;
 
 const venueNames = {
   重訓室: 'Weight Room',
@@ -43,10 +48,10 @@ function languageMiddleware(req, res, next) {
   const fromQuery = normalizeLang(req.query.lang);
   if (fromQuery) res.cookie(LANG_COOKIE, fromQuery, { maxAge: ONE_YEAR_MS, sameSite: 'lax', path: '/' });
   const preferred = fromQuery || readLangCookie(req) || 'zh';
-  const translated = PUBLIC_PATHS.test(req.path);
+  const translated = !CHINESE_ONLY_PATHS.test(req.path);
   req.lang = translated ? preferred : 'zh';
   res.locals.lang = req.lang;
-  res.locals.t = key => translate(req.lang, key);
+  res.locals.t = (key, vars) => translate(req.lang, key, vars);
   res.locals.langSwitch = translated ? { lang: req.lang === 'en' ? 'zh' : 'en', href: switchHref(req, req.lang === 'en' ? 'zh' : 'en') } : null;
   next();
 }
@@ -56,7 +61,7 @@ function useVisitorLanguage(req, res) {
   const preferred = normalizeLang(req.query.lang) || readLangCookie(req) || 'zh';
   req.lang = preferred;
   res.locals.lang = preferred;
-  res.locals.t = key => translate(preferred, key);
+  res.locals.t = (key, vars) => translate(preferred, key, vars);
   res.locals.langSwitch = { lang: preferred === 'en' ? 'zh' : 'en', href: switchHref(req, preferred === 'en' ? 'zh' : 'en') };
 }
 
@@ -163,8 +168,8 @@ const strings = {
     'student.menuTitle': 'Student menu',
     'student.close': 'Close',
     'student.nav': 'Student features',
-    'student.reports': 'Report a venue problem (Chinese)',
-    'student.card': 'Link student ID card (Chinese)',
+    'student.reports': 'Report a venue issue',
+    'student.card': 'Link student ID card',
     'dashboard.title': 'Venue occupancy',
     'dashboard.demo': 'Demo data · fictional',
     'dashboard.subtitle': 'Check where there is room before you go. No login needed; counts update after each front-desk check-in or check-out.',
@@ -236,8 +241,22 @@ const strings = {
   },
 };
 
-function translate(lang, key) {
-  return strings[lang]?.[key] ?? strings.zh[key] ?? key;
+function fill(template, vars) {
+  return vars ? template.replace(/\{(\w+)\}/g, (all, name) => (name in vars ? vars[name] : all)) : template;
+}
+
+function translate(lang, key, vars) {
+  if (key === null || key === undefined) return key;
+  key = String(key);
+  if (lang !== 'en') return fill(strings[lang]?.[key] ?? strings.zh[key] ?? key, vars);
+  const known = strings.en[key] ?? phrases[key] ?? venueNames[key];
+  if (known !== undefined) return fill(known, vars && Object.fromEntries(
+    Object.entries(vars).map(([name, value]) => [name, typeof value === 'string' ? translate(lang, value) : value])));
+  for (const [pattern, replace] of patterns) {
+    const match = key.match(pattern);
+    if (match) return replace(match, value => translate(lang, value));
+  }
+  return fill(key, vars);
 }
 
 // Text built from data on the server: venue card labels, generated bulletins and the

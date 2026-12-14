@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %> · NTPU FitPulse</title>
+  <title><%= t(title) %> · NTPU FitPulse</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap">
@@ -23,16 +23,16 @@
       <% if (currentUser && currentUser.role === 'staff') { %>
         <% if (locals.staffSection) { %>
           <button id="staff-drawer-trigger" type="button" aria-controls="staff-drawer" aria-expanded="false" aria-haspopup="dialog">
-            <span aria-hidden="true">☰</span> 櫃台選單
-            <span id="staff-pending-badge" <%= locals.reportCount > 0 ? '' : 'hidden' %>><%= locals.reportCount > 0 ? locals.reportCount + ' 件待處理' : '' %></span>
+            <span aria-hidden="true">☰</span> <%= t('櫃台選單') %>
+            <span id="staff-pending-badge" <%= locals.reportCount > 0 ? '' : 'hidden' %>><%= locals.reportCount > 0 ? t('{count} 件待處理', { count: locals.reportCount }) : '' %></span>
           </button>
         <% } else { %>
-          <a href="/staff">櫃台專區</a>
+          <a href="/staff"><%= t('櫃台專區') %></a>
         <% } %>
       <% } %>
       <a href="/"><%= t('nav.home') %></a>
       <% if (currentUser && currentUser.role === 'kiosk') { %>
-        <a href="/kiosk">學生登記站</a>
+        <a href="/kiosk"><%= t('學生登記站') %></a>
       <% } %>
     </nav>
     <a class="brand" href="/">NTPU FitPulse</a>
