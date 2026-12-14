@@ -132,6 +132,10 @@ test('FP-108: the student report page is in English and still sends the Chinese 
   const html = await page('/reports', en('student'));
   assert.match(html, /<title>Report a venue issue · NTPU FitPulse<\/title>/);
   assert.match(html, /<option value="器材故障"[^>]*>Equipment fault<\/option>/);
+  // The student menu no longer marks these pages as Chinese-only (FP-111 retest).
+  assert.match(html, /<a href="\/reports">Report a venue issue<\/a>/);
+  assert.match(html, /<a href="\/card">Link student ID card<\/a>/);
+  assert.doesNotMatch(html, /\(Chinese\)/);
 
   const body = new FormData();
   body.set('venue_id', '1');
