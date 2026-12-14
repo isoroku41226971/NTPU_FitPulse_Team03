@@ -220,6 +220,16 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S24-01 | S24 / FP-84 (FP-87) | 驗證閉館清場（開始閉館清場、逐一確認已離場、全數離場顯示完成）與維修定時降容到期自動恢復 | 閉館清場流程與定時降容/到期自動恢復皆正常，未登入 302、學生 403 | `test/closing-maintenance.test.js` 與完整 `npm test` 51/51 全數通過 | Pass | 彭權毅 / 2026-12-12 | `test/closing-maintenance.test.js` |
 | S24-02 | S24 / FP-84 (FP-95) | 開啟 `/staff` 確認整合為 `#venue-status`（「變更場地狀態」）三模式互斥切換（正常開放 / 停止開放 / 維修縮減） | 舊分開區塊已整合為單一互斥三模式控制；切換停止開放自動清除臨時容量，切回正常開放恢復原容量 | `/staff` 顯示 `#venue-status`「變更場地狀態」三模式控制；互斥切換與自動清除由 `test/closing-maintenance.test.js` 與畫面驗證通過 | Pass | 彭權毅 / 2026-12-12 | [整合三模式場地狀態](evidence/s24/s24-01-unified-status.jpg) |
 
+## S24 / FP-84 補測紀錄 (FP-102) — 2026-12-13
+
+在 `main`（commit `9422f69`，已含 PR #26、#36、#39）本機獨立執行：`npm test` 114/114 通過，並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S24-03 | S24 / FP-84 (FP-102) | 以 `staff01` 在 `/staff`「變更場地狀態」將羽球場設為停止開放（原因「地板清潔」）後，再改回正常開放並儲存，檢視首頁 | 首頁跑馬燈顯示羽球場已正常開放與可用容量，公告期限為切換時間起 3 天 | 23:06 改回正常開放後，首頁顯示「羽球場已正常開放（可用容量 24 人，公告至 2026-12-16 23:06）」，期限恰為 3 天 | Pass | 陳泓青 / 2026-12-13 | [正常開放跑馬燈](evidence/s24/s24-03-reopen-marquee.jpg) |
+| S24-04 | S24 / FP-84 (FP-102) | 開放公告顯示期間，將羽球場切為維修縮減（12 人，「兩面球場維修」）；再改回正常開放後切為停止開放（「賽事場地布置」） | 切為維修縮減或停止開放時，「已正常開放」公告立即清除，只顯示新的降容或暫停公告 | 維修縮減後跑馬燈只剩「羽球場臨時容量調整為 12 人…預計 2026-12-14 01:00 自動恢復」；再次正常開放時公告重新出現，切為停止開放後只剩「羽球場暫停開放：賽事場地布置…」 | Pass | 陳泓青 / 2026-12-13 | [維修縮減清除開放公告](evidence/s24/s24-04-reduced-clears.jpg) |
+| S24-05 | S24 / FP-84 (FP-102) | 羽球場再次正常開放後，將資料庫 `venues.reopened_notice_until` 調為 25 秒後（模擬 3 天期滿），首頁保持開啟不重新整理 | 期滿後首頁自動移除開放公告；未登入開啟 `/staff/check` 導向登入、學生回 403，學生送出場地狀態變更回 403 | 23:07:15 仍顯示公告（公告至 23:07），23:07:45 未重新整理即自動移除、公告區隱藏；未登入 302 導向 `/login?next=%2Fstaff%2Fcheck`，學生 GET 與 POST 皆 403 | Pass | 陳泓青 / 2026-12-13 | [期滿自動移除](evidence/s24/s24-05-expired.jpg) |
+
 ## S21 / FP-67 驗收測試紀錄 (FP-69) — 2026-12-12
 
 在 PR #23（`codex/FP-67-staff-workflow` commit `2f2e51a`）本機獨立執行：`npm test` 74/74 通過，並於 Google Chrome 實測桌機與 375px 手機畫面。
@@ -229,6 +239,15 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S21-01 | S21 / FP-67 (FP-69) | 執行種子資料後檢視 `/staff/peak-hours` 尖峰摘要前三時段、四週日期區間與 `0` / `—` 圖例 | 熱圖上方顯示前三尖峰時段與四週起訖日期及圖例，與表格數字一致 | 頁面顯示尖峰前三時段摘要、四週資料區間與數值圖例；`test/peak-hours.test.js` 全數通過 | Pass | 彭權毅 / 2026-12-12 | [尖峰摘要與圖例](evidence/s21/s21-01-peak-summary.jpg) |
 | S21-03 | S21 / FP-67 (FP-69) | 375px 手機寬度檢視 `/staff/peak-hours` 捲動與固定欄 | 整頁無水平溢出，熱圖內可捲動並固定星期欄名與時段欄 | 375px 無整頁水平溢出，熱圖可獨立捲動且表頭/時段欄清晰可見 | Pass | 彭權毅 / 2026-12-12 | [375px 固定欄熱圖](evidence/s21/s21-03-mobile-sticky.jpg) |
 | S21-05 | S21 / FP-67 (FP-69) | 在 `/staff/check`（進出場登記）輸入學號 `00000004` 篩選學生後為 `student04` 辦理重訓室進場、`student02` 辦理羽球場進場，再於「目前場內」依場地篩選「重訓室」 | 輸入 `00000004` 篩選出 `示範學生 04（student04 · 00000004）`；「目前場內」依重訓室篩選後僅顯示重訓室的 `student04` | `/staff/check` 學號搜尋精準篩選出 `student04`；兩位學生分別進場後，選擇「重訓室」篩選僅顯示重訓室的 `student04`（羽球場的 `student02` 已隱藏） | Pass | 彭權毅 / 2026-12-12 | [學號搜尋篩選](evidence/s21/s21-05-student-search.jpg)、[場地篩選目前場內](evidence/s21/s21-05-venue-filter.jpg) |
+
+## S21 / FP-67 補測紀錄 (FP-104) — 2026-12-13
+
+在 `main`（commit `9422f69`，已含 PR #26、#36、#39）本機獨立執行：`npm test` 114/114 通過，並於 Google Chrome 實測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S21-06 | S21 / FP-67 (FP-104) | 以 `staff01` 開啟 `/staff`，按頁首「☰ 櫃台選單」，點選「進出場登記（Check-in / out）」，在 `/staff/check` 為 `student03` 辦理桌球室 Check-in | 拉頁選單有進出場登記項目並開啟 `/staff/check`（選單標示目前頁面）；`/staff` 不再有進出場表單，只保留場地狀態、公告與清場；Check-in 成功並列入目前場內 | 拉頁選單列出「進出場登記（Check-in / out）」，點選後開啟 `/staff/check` 並標示為目前頁面；`/staff` 只有變更場地狀態、場地公告、清場確認與變更紀錄，無 check-in/out 表單；顯示「已為 示範學生 03（student03）check-in 到桌球室」，目前場內 1 人 | Pass | 陳泓青 / 2026-12-13 | [櫃台選單進出場登記](evidence/s21/s21-06-drawer-link.jpg)、[Check-in 成功](evidence/s21/s21-06-check-in.jpg) |
+| S21-07 | S21 / FP-67 (FP-104) | 在 `/staff/check`「目前場內」為 `student03` 按 Check-out | 離場成功並留在 `/staff/check`，目前場內清空 | 顯示「已為 示範學生 03（student03）check-out 離開桌球室，離場時間：2026-12-13 23:06:01」，仍在 `/staff/check`，目前場內 0 人 | Pass | 陳泓青 / 2026-12-13 | [Check-out 成功](evidence/s21/s21-07-check-out.jpg) |
 
 ## 重測紀錄 (Retests)
 
