@@ -254,3 +254,34 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S16-04 | FP-36 | 重訓室有 1 人時設臨時容量 1，勾選只看可入場 | 達臨時上限的開放場地被隱藏 | 未篩選時為 1/1，勾選後重訓室消失 | Pass | 陳建捷（jiejie） / 2026-12-11 | [達臨時上限](evidence/pr13/s16-04-at-limit.jpg)、[篩選](evidence/pr13/s16-04-filtered.jpg) |
 
 S16 離場情境已在 FP-22／FP-36 的 S16-05 補測通過，見 [PR #16](https://github.com/isoroku41226971/NTPU_FitPulse_Team03/pull/16)。
+## S27 / FP-105 驗收測試紀錄 (FP-107) — 2026-12-14
+
+在 `main`（commit `ef3050e`，已含 PR #42）本機執行，Google Chrome 開首頁（訪客，後登入 student02），另一個瀏覽器以 `staff01` 操作櫃台。#42 由陳泓青撰寫，本紀錄為作者自測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S27-01 | S27 / FP-105 (FP-107) | 開啟 `/`，點右上角「English」 | 標題、場地卡片、圖例、即時狀態皆為英文，右上角改為「中文」 | 顯示「Venue occupancy」、4 張卡片為 Weight Room 等英文名稱與「Open · Entry open」、圖例「Under 60%」等；右上角為「中文」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [英文首頁](evidence/s27/s27-01-english-dashboard.jpg) |
+| S27-02 | S27 / FP-105 (FP-107) | 英文首頁保持開啟不重新整理；另一個瀏覽器以 `staff01` 將重訓室設為維護停開（「器材保養」，至 12/15 08:00），羽球場縮減為 12 人（「兩面球場維修」） | 英文首頁即時出現英文停開卡片、縮減容量提示與公告 | 未重新整理（頁面載入於 22:45:56，修改於 22:46）即顯示「Closed for maintenance」、「Capacity reduced to 12 (兩面球場維修) · back to normal at 2026-12-15 08:00」與公告「Weight Room is under maintenance, no entry: 器材保養 …」；員工輸入的原因維持原文 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [即時更新](evidence/s27/s27-02-live-closure.jpg) |
+| S27-03 | S27 / FP-105 (FP-107) | 桌球室暫時縮減為 1 人並由櫃台為 student01 進場使其客滿；英文狀態下以 student02 登入，加入桌球室候補後再取消 | 加入、順位與取消訊息皆為英文 | 顯示「You joined the Table Tennis Room waitlist…」、卡片「You are number 1 in the queue」與「Leave waitlist」；取消後顯示「You left the Table Tennis Room waitlist.」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [加入候補](evidence/s27/s27-03-waitlist-joined.jpg)、[候補順位](evidence/s27/s27-03-waitlist-queue.jpg)、[取消候補](evidence/s27/s27-03-waitlist-left.jpg) |
+| S27-04 | S27 / FP-105 (FP-107) | 點「中文」切回；以 `staff01` 開 `/staff?lang=en` | 首頁全部回到中文；櫃台頁面維持中文（S27 範圍） | 首頁回到「各場地人數看板」、「維護停開」、「已取消桌球室的候補。」；`/staff?lang=en` 仍為 `zh-Hant`「櫃台專區」且無切換連結 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [切回中文](evidence/s27/s27-04-back-to-chinese.jpg) |
+
+## S28 / FP-108 驗收測試紀錄 (FP-111) — 2026-12-14
+
+在 `feature/FP-110-english-kiosk`（commit `1aa62ef`，含 PR #43 FP-109、PR #40 分支與 PR #44 FP-110）本機執行，Google Chrome。#43、#44 由陳泓青撰寫，本紀錄為作者自測。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S28-01 | S28 / FP-108 (FP-111) | 以 `staff01` 登入並切換 English，開啟「☰ Front-desk menu」7 個頁面 | 每頁標題、選單與內容皆為英文 | 7 頁皆為 `lang="en"`，標題依序為 Front desk、Check-in / check-out、Venue issue reports、Homepage notices、Daily venue usage、Peak hours、Venue setting changes；剩下的中文只有帳號名稱（櫃台人員 01、示範學生 01…）與「中文」切換連結 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [櫃台選單](evidence/s28/s28-01-staff-menu.jpg) |
+| S28-02 | S28 / FP-108 (FP-111) | 先將排球場設為維護停開；在進出場頁為 student01 進場重訓室、再進場羽球場、為 student02 進場排球場，最後為 student01 離場 | 成功與錯誤訊息皆為英文 | 「Checked in 示範學生 01 (student01) to Weight Room.」、「示範學生 01 is already in Weight Room; check them out before checking in again.」、「Volleyball Court is under maintenance; no entry (地板整修).」、「Checked out 示範學生 01 (student01) from Weight Room at 2026-12-14 22:48:50.」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [進場](evidence/s28/s28-02-check-in.jpg)、[已在場內](evidence/s28/s28-02-already-inside.jpg)、[停開場地](evidence/s28/s28-02-closed-venue.jpg)、[離場](evidence/s28/s28-02-check-out.jpg) |
+| S28-03 | S28 / FP-108 (FP-111) | 將羽球場縮減為 12 人，開啟「Venue setting changes」 | 紀錄的場地、設定類型、前後值為英文（資料庫仍存中文） | 兩筆紀錄：Badminton Courts / Temporary capacity / Normal capacity 24 → Temporary capacity 12 兩面球場維修；Volleyball Court / Opening status / Open → Under maintenance 地板整修；操作人「櫃台人員 01 (staff01)」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [設定變更紀錄](evidence/s28/s28-03-venue-logs.jpg) |
+| S28-04 | S28 / FP-108 (FP-111) | 以 student02 登入（English），開啟學生選單、「Report a venue issue」送出一筆回報（重訓室、器材故障）、開啟「Link student ID card」 | 選單、兩個頁面與送出訊息皆為英文 | 兩個頁面為英文，送出後顯示「Report sent. The front desk is notified.」；但學生選單兩個連結仍顯示「Report a venue problem (Chinese)」「Link student ID card (Chinese)」，為 FP-105 時留下的標籤（`src/i18n.js`），與頁面已有英文不符 | Fail | 陳泓青（作者自測）/ 2026-12-14 | [學生選單](evidence/s28/s28-04-student-menu.jpg)、[回報送出](evidence/s28/s28-04-report-sent.jpg)、[綁卡頁](evidence/s28/s28-04-card.jpg) |
+| S28-05 | S28 / FP-108 (FP-110) | 以 `kiosk01` 登入（English）；Check-in 區帳號模式，桌球室，student03；再於 Check-out 區以帳號離場 | 登記站與結果卡片皆為英文 | 「Student self-service kiosk」、各區與場地為英文，讀卡機狀態「No local PC/SC reader found…」；進場「✓ Checked in / 示範學生 03 (student03) entered Table Tennis Room」，離場「✓ Checked out / … left Table Tennis Room」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [登記站](evidence/s28/s28-05-kiosk.jpg)、[進場](evidence/s28/s28-05-kiosk-check-in.jpg)、[離場](evidence/s28/s28-05-kiosk-check-out.jpg) |
+| S28-06 | S28 / FP-108 (FP-111) | 在登記站點「中文」 | 回到中文且與改版前相同 | 顯示「學生自助登記站」、「✓ 離場成功 · Check-out」與中文結果 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [切回中文](evidence/s28/s28-06-back-to-chinese.jpg) |
+
+### S28-04 重測（FP-111）— 2026-12-14
+
+S28-04 失敗後修正 `src/i18n.js` 學生選單標籤（PR #43 commit `f96d7a4`，並新增 `test/i18n-staff.test.js` 檢查），合併至 `feature/FP-110-english-kiosk`（commit `e40a506`）後重測；`npm test` 130/130 通過。
+
+| Test ID | Story | Steps / input | Expected | Actual | Pass/Fail | Tester | Evidence |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| S28-04R | S28 / FP-108 (FP-111) | 同 S28-04：以 student02 登入（English），開啟學生選單、送出一筆回報、開啟綁卡頁 | 選單兩個連結不再標示「(Chinese)」，頁面與訊息為英文 | 選單顯示「Report a venue issue」「Link student ID card」；送出後顯示「Report sent. The front desk is notified.」；綁卡頁為 `lang="en"`「Link student ID card」 | Pass | 陳泓青（作者自測）/ 2026-12-14 | [學生選單（修正後）](evidence/s28/s28-04r-student-menu.jpg) |
