@@ -1,4 +1,4 @@
-// FP-108 (S28): English / Chinese switch for the staff and student pages; the kiosk stays Chinese.
+// FP-108 (S28): English / Chinese switch for the staff, student and kiosk pages (FP-109, FP-110).
 const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 process.env.DB_PATH = ':memory:';
@@ -157,10 +157,42 @@ test('FP-108: the card page and the 403 page follow the switch', async () => {
   assert.match(await forbidden.text(), /This page is for front-desk staff only\./);
 });
 
-test('FP-108: the kiosk stays Chinese and has no switch', async () => {
+test('FP-110: the kiosk follows the switch, including check-in and check-out feedback', async () => {
+  const chinese = await page('/kiosk', zh('kiosk'));
+  assert.match(chinese, /<html lang="zh-Hant">/);
+  assert.match(chinese, /href="\/kiosk\?lang=en"[^>]*>English<\/a>/);
+
   const kiosk = await page('/kiosk', en('kiosk'));
-  assert.match(kiosk, /<html lang="zh-Hant">/);
-  assert.doesNotMatch(kiosk, /class="lang-switch"/);
+  assert.match(kiosk, /<html lang="en">/);
+  assert.match(kiosk, /<title>Student self-service kiosk · NTPU FitPulse<\/title>/);
+  assert.match(kiosk, /1\. Choose a section/);
+  assert.match(kiosk, /Log in and check in/);
+  assert.match(kiosk, /<strong>Weight Room<\/strong>/);
+  assert.doesNotMatch(kiosk, /進場登記|離場登記|現場綁定卡片/);
+
+  const checkIn = await fetch(base + '/kiosk/check-in/account', form({ venue_id: '3', identifier: 'student02', password: 'student-demo' }, en('kiosk')));
+  assert.equal(checkIn.status, 303);
+  const inPage = await page(checkIn.headers.get('location'), en('kiosk'));
+  assert.match(inPage, /✓ Checked in/);
+  assert.match(inPage, /示範學生 02 \(student02\) entered Table Tennis Room/);
+  assert.match(inPage, /Check-in recorded · /);
+
+  const twice = await fetch(base + '/kiosk/check-in/account', form({ venue_id: '1', identifier: 'student02', password: 'student-demo' }, en('kiosk')));
+  assert.equal(twice.status, 409);
+  assert.match(await twice.text(), /示範學生 02 \(student02\) is already in Table Tennis Room\. Check out before checking in\./);
+
+  const checkOut = await fetch(base + '/kiosk/check-out/account', form({ identifier: 'student02', password: 'student-demo' }, en('kiosk')));
+  assert.equal(checkOut.status, 303);
+  const outPage = await page(checkOut.headers.get('location'), en('kiosk'));
+  assert.match(outPage, /✓ Checked out/);
+  assert.match(outPage, /示範學生 02 \(student02\) left Table Tennis Room/);
+
+  const wrong = await fetch(base + '/kiosk/check-in/account', form({ venue_id: '1', identifier: 'student02', password: 'wrong' }, en('kiosk')));
+  assert.equal(wrong.status, 401);
+  assert.match(await wrong.text(), /Incorrect student account \(or number\) or password\./);
+
+  const script = await (await get('/js/card-reader.js')).text();
+  assert.match(script, /const english = document\.documentElement\.lang === 'en'/);
 });
 
 test('FP-108: unknown text is shown unchanged and every phrase has English', () => {

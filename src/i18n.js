@@ -1,7 +1,6 @@
-// English / Chinese switch (FP-105 public pages, FP-108 staff and student pages).
+// English / Chinese switch (FP-105 public pages, FP-108 staff, student and kiosk pages).
 // Chinese stays the default. `?lang=en` or `?lang=zh` sets a `lang` cookie for a year;
-// the cookie keeps the choice on later pages. Every page follows the choice except the
-// kiosk, which stays in Chinese until its English design is decided (FP-110).
+// the cookie keeps the choice on later pages. Every page follows the choice.
 // Data stays in Chinese in the database (venue names, the availability values used by
 // the code); only what is shown is translated. Text typed by staff is shown as entered.
 //
@@ -15,8 +14,6 @@ const LANGS = ['zh', 'en'];
 const LANG_COOKIE = 'lang';
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
-// Paths that stay in Chinese (FP-110 decides the kiosk later).
-const CHINESE_ONLY_PATHS = /^\/kiosk(\/|$)/;
 
 const venueNames = {
   重訓室: 'Weight Room',
@@ -48,11 +45,10 @@ function languageMiddleware(req, res, next) {
   const fromQuery = normalizeLang(req.query.lang);
   if (fromQuery) res.cookie(LANG_COOKIE, fromQuery, { maxAge: ONE_YEAR_MS, sameSite: 'lax', path: '/' });
   const preferred = fromQuery || readLangCookie(req) || 'zh';
-  const translated = !CHINESE_ONLY_PATHS.test(req.path);
-  req.lang = translated ? preferred : 'zh';
+  req.lang = preferred;
   res.locals.lang = req.lang;
   res.locals.t = (key, vars) => translate(req.lang, key, vars);
-  res.locals.langSwitch = translated ? { lang: req.lang === 'en' ? 'zh' : 'en', href: switchHref(req, req.lang === 'en' ? 'zh' : 'en') } : null;
+  res.locals.langSwitch = { lang: req.lang === 'en' ? 'zh' : 'en', href: switchHref(req, req.lang === 'en' ? 'zh' : 'en') };
   next();
 }
 
