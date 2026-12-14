@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "reader:local": "node scripts/hosted-card-reader.js",
     "test": "node --test",
     "seed:peak-hours": "node scripts/seed-peak-hours.js"
   },

@@ -249,6 +249,18 @@ FP-22（T8 / S4）待 FP-21 check-out 合併至 main 後執行，本輪未判定
 | S21-06 | S21 / FP-67 (FP-104) | 以 `staff01` 開啟 `/staff`，按頁首「☰ 櫃台選單」，點選「進出場登記（Check-in / out）」，在 `/staff/check` 為 `student03` 辦理桌球室 Check-in | 拉頁選單有進出場登記項目並開啟 `/staff/check`（選單標示目前頁面）；`/staff` 不再有進出場表單，只保留場地狀態、公告與清場；Check-in 成功並列入目前場內 | 拉頁選單列出「進出場登記（Check-in / out）」，點選後開啟 `/staff/check` 並標示為目前頁面；`/staff` 只有變更場地狀態、場地公告、清場確認與變更紀錄，無 check-in/out 表單；顯示「已為 示範學生 03（student03）check-in 到桌球室」，目前場內 1 人 | Pass | 陳泓青 / 2026-12-13 | [櫃台選單進出場登記](evidence/s21/s21-06-drawer-link.jpg)、[Check-in 成功](evidence/s21/s21-06-check-in.jpg) |
 | S21-07 | S21 / FP-67 (FP-104) | 在 `/staff/check`「目前場內」為 `student03` 按 Check-out | 離場成功並留在 `/staff/check`，目前場內清空 | 顯示「已為 示範學生 03（student03）check-out 離開桌球室，離場時間：2026-12-13 23:06:01」，仍在 `/staff/check`，目前場內 0 人 | Pass | 陳泓青 / 2026-12-13 | [Check-out 成功](evidence/s21/s21-07-check-out.jpg) |
 
+## S26 / FP-97 讀卡機作者自測錄影 — 2026-12-12
+
+測試者：游竣丞（作者自測）。[本機 Kiosk 讀卡錄影（29 秒）](evidence/s26/s26-kiosk-card-reader.mp4)。
+
+| 時間 | 測試情境 | 觀察結果 |
+| --- | --- | --- |
+| 00:00–00:09 | 在本機 `/kiosk` 用讀卡機現場綁定卡片 | 頁面帶入卡片資訊，並確認已為示範學生 03 綁定卡片。 |
+| 00:10–00:16 | 已在重訓室的學生改選羽球場後刷卡 | 頁面拒絕再次進場，提示先辦理離場。 |
+| 00:17–00:29 | 切換到離場登記並刷卡 | 頁面自動辨識原場地，顯示重訓室 Check-out 完成。 |
+
+錄影使用 `localhost:3000`。PR #40 的 S26-HW-01～05 仍待在 Render HTTPS 網站搭配 Windows 本機連接器實測，包含連線配對及刷卡事件的驗收。
+
 ## 重測紀錄 (Retests)
 
 | Test ID | 修正內容 / PR | 重測結果 | 測試者 | 日期 |
