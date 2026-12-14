@@ -1,7 +1,7 @@
 <%- include('partials/header') %>
 
-<h1>登入</h1>
-<p class="lead">櫃台人員登入後可管理 check-in / check-out；登記站帳號（<code>kiosk01</code>）可開啟學生自助報到畫面；學生登入後可加入候補與綁定學生證。查看各場地人數不需要登入。</p>
+<h1><%= t('login.title') %></h1>
+<p class="lead"><%- t('login.lead') %></p>
 
 <% if (error) { %>
   <div class="notice notice-error" role="alert"><%= error %></div>
@@ -10,18 +10,18 @@
 <form class="report-form" method="post" action="/login">
   <input type="hidden" name="next" value="<%= next %>">
   <div class="field">
-    <label for="username">帳號</label>
+    <label for="username"><%= t('login.username') %></label>
     <input type="text" id="username" name="username" value="<%= username %>" autocomplete="username" autofocus>
   </div>
   <div class="field">
-    <label for="password">密碼</label>
+    <label for="password"><%= t('login.password') %></label>
     <input type="password" id="password" name="password" autocomplete="current-password">
   </div>
   <div>
-    <button type="submit" class="btn">登入</button>
+    <button type="submit" class="btn"><%= t('login.submit') %></button>
   </div>
 </form>
 
-<p class="muted">示範帳號（虛構資料）列在專案 README。</p>
+<p class="muted"><%= t('login.demo') %></p>
 
 <%- include('partials/footer') %>

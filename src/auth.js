@@ -94,8 +94,10 @@ function requireKiosk(req, res, next) {
 
 const router = express.Router();
 
+// The login page follows the English / Chinese choice (FP-105); `error` is a text key.
 function renderLogin(res, { status = 200, error = null, username = '', next = '' } = {}) {
-  res.status(status).render('login', { title: '登入', error, username, next });
+  const t = res.locals.t || (key => ({ 'login.title': '登入', 'login.missing': '請輸入帳號和密碼', 'login.invalid': '帳號或密碼錯誤' })[key]);
+  res.status(status).render('login', { title: t('login.title'), error: error && t(error), username, next });
 }
 
 router.get('/login', (req, res) => {
@@ -108,11 +110,11 @@ router.post('/login', (req, res) => {
   const password = typeof req.body.password === 'string' ? req.body.password : '';
   const next = safeNext(req.body.next) || '';
   if (!username || !password) {
-    return renderLogin(res, { status: 400, error: '請輸入帳號和密碼', username, next });
+    return renderLogin(res, { status: 400, error: 'login.missing', username, next });
   }
   const user = authenticate(username, password) || authenticateKiosk(username, password);
   if (!user) {
-    return renderLogin(res, { status: 401, error: '帳號或密碼錯誤', username, next });
+    return renderLogin(res, { status: 401, error: 'login.invalid', username, next });
   }
   endSession(req);
   startSession(res, user);

@@ -1,12 +1,12 @@
 <dialog id="student-drawer" aria-labelledby="student-drawer-title">
   <div class="student-drawer-heading">
-    <h2 id="student-drawer-title">學生選單</h2>
-    <form method="dialog"><button type="submit" autofocus>關閉</button></form>
+    <h2 id="student-drawer-title"><%= t('student.menuTitle') %></h2>
+    <form method="dialog"><button type="submit" autofocus><%= t('student.close') %></button></form>
   </div>
-  <nav aria-label="學生功能">
+  <nav aria-label="<%= t('student.nav') %>">
     <ul>
-      <li><a href="/reports">回報場地問題</a></li>
-      <li><a href="/card">綁定學生證</a></li>
+      <li><a href="/reports"><%= t('student.reports') %></a></li>
+      <li><a href="/card"><%= t('student.card') %></a></li>
     </ul>
   </nav>
 </dialog>

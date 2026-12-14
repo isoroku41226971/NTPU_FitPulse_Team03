@@ -12,7 +12,7 @@
     event.preventDefault();
     activeTrigger = trigger;
     image.src = trigger.dataset.lightboxSrc || trigger.getAttribute('href');
-    image.alt = trigger.dataset.lightboxAlt || '現場照片';
+    image.alt = trigger.dataset.lightboxAlt || (document.documentElement.lang === 'en' ? 'On-site photo' : '現場照片');
     caption.textContent = image.alt;
     dialog.showModal();
   });

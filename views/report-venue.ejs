@@ -1,56 +1,56 @@
 <%- include('partials/header') %>
-<h1>回報場地問題</h1>
-<% if (submitted) { %><p role="status" class="notice notice-success">已送出回報，櫃台會收到站內通知。</p><% } %>
-<% if (error) { %><p role="alert" class="notice notice-error"><%= error %></p><% } %>
+<h1><%= t('回報場地問題') %></h1>
+<% if (submitted) { %><p role="status" class="notice notice-success"><%= t('已送出回報，櫃台會收到站內通知。') %></p><% } %>
+<% if (error) { %><p role="alert" class="notice notice-error"><%= t(error) %></p><% } %>
 <form class="report-form" method="post" action="/reports" enctype="multipart/form-data">
   <div class="field">
-    <label for="report-venue">場地</label>
+    <label for="report-venue"><%= t('場地') %></label>
     <select id="report-venue" name="venue_id" required>
-      <option value="">請選擇場地</option>
+      <option value=""><%= t('請選擇場地') %></option>
       <% for (const venue of venues) { %>
-        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= venue.name %></option>
+        <option value="<%= venue.venue_id %>" <%= values.venueId === venue.venue_id ? 'selected' : '' %>><%= t(venue.name) %></option>
       <% } %>
     </select>
   </div>
   <div class="field">
-    <label for="report-category">分類</label>
+    <label for="report-category"><%= t('分類') %></label>
     <select id="report-category" name="category" required>
       <% for (const category of categories) { %>
-        <option <%= values.category === category ? 'selected' : '' %>><%= category %></option>
+        <option value="<%= category %>" <%= values.category === category ? 'selected' : '' %>><%= t(category) %></option>
       <% } %>
     </select>
   </div>
   <div class="field">
-    <label for="report-message">問題說明（最多 400 字）</label>
+    <label for="report-message"><%= t('問題說明（最多 400 字）') %></label>
     <textarea id="report-message" name="message" maxlength="400" rows="4" required><%= values.message %></textarea>
   </div>
   <div class="field">
-    <label for="report-photo">照片（選填，JPG 或 PNG，最多 2 MB）</label>
+    <label for="report-photo"><%= t('照片（選填，JPG 或 PNG，最多 2 MB）') %></label>
     <input id="report-photo" name="photo" type="file" accept="image/jpeg,image/png">
   </div>
-  <button class="btn" type="submit">送出回報</button>
+  <button class="btn" type="submit"><%= t('送出回報') %></button>
 </form>
 
 <section class="my-reports" id="my-reports" aria-labelledby="my-reports-title">
-  <h2 id="my-reports-title">我的回報進度</h2>
+  <h2 id="my-reports-title"><%= t('我的回報進度') %></h2>
   <% if (!myReports.length) { %>
-    <p class="muted">你還沒有送出過回報。</p>
+    <p class="muted"><%= t('你還沒有送出過回報。') %></p>
   <% } else { %>
     <ol class="my-report-list">
       <% for (const report of myReports) { %>
         <% const statusClass = report.status === 'resolved' ? 'status-resolved' : (report.status === 'in_progress' ? 'status-in-progress' : 'status-submitted'); %>
         <li class="my-report" id="my-report-<%= report.report_id %>" data-status="<%= report.status %>">
           <div class="my-report-header">
-            <h3>#<%= report.report_id %> · <%= report.venue_name %> · <%= report.category %></h3>
-            <span class="status <%= statusClass %>"><%= report.status_label %></span>
+            <h3>#<%= report.report_id %> · <%= t(report.venue_name) %> · <%= t(report.category) %></h3>
+            <span class="status <%= statusClass %>"><%= t(report.status_label) %></span>
           </div>
-          <p class="report-meta">送出時間：<%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %><%= report.has_photo ? ' · 已附照片' : '' %></p>
+          <p class="report-meta"><%= t('送出時間：') %><%= new Date(report.created_at.replace(' ', 'T') + 'Z').toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', hour12: false }) %><%= report.has_photo ? t(' · 已附照片') : '' %></p>
           <p class="venue-report-message"><%= report.message %></p>
           <% if (report.merged_into) { %>
-            <p class="muted">已與同場地、同分類的回報 #<%= report.merged_into %> 合併處理。</p>
+            <p class="muted"><%= t('已與同場地、同分類的回報 #') %><%= report.merged_into %> <%= t('合併處理。') %></p>
           <% } %>
           <% if (report.staff_note) { %>
-            <p class="report-note-saved"><strong>櫃台補充說明：</strong><%= report.staff_note %></p>
+            <p class="report-note-saved"><strong><%= t('櫃台補充說明：') %></strong><%= report.staff_note %></p>
           <% } %>
         </li>
       <% } %>

@@ -181,5 +181,6 @@ test('the home page loads the live script and shows a connection status', async 
   assert.match(html, /class="crowd-label"/);
   const script = await fetch(base + '/js/dashboard.js');
   assert.equal(script.status, 200);
-  assert.match(await script.text(), /new EventSource\('\/events'\)/);
+  // FP-105: the English page asks for /events?lang=en, the Chinese page for /events.
+  assert.match(await script.text(), /new EventSource\(english \? '\/events\?lang=en' : '\/events'\)/);
 });

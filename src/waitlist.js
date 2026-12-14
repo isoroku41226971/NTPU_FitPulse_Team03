@@ -9,12 +9,13 @@ const { publicBulletins } = require('./bulletins');
 const { notifyVenuesChanged } = require('./live');
 const { atDailyLimit, DAILY_CHECK_IN_LIMIT } = require('./fair-use');
 const { clock, refreshHolds, heldCount, timeLabel } = require('./holds');
+const { textFor, venueName } = require('./i18n');
 
 const ACTIVE = "status IN ('waiting', 'held')";
 
 // Position in the queue, counting from 1, for every venue the student waits for.
 // A held entry (S8) also has its deadline: held_until and its label "21:40".
-function myWaitlist(userId) {
+function myWaitlist(userId, lang = 'zh') {
   return db.prepare(`
     SELECT w.venue_id, n.name AS venue_name, w.status, w.held_until,
            (SELECT COUNT(*) FROM waitlist_entries o
@@ -24,17 +25,19 @@ function myWaitlist(userId) {
     ORDER BY w.venue_id
   `).all(userId).map(entry => ({
     ...entry,
+    venue_name: venueName(entry.venue_name, lang),
     held_until_label: entry.status === 'held' ? timeLabel(entry.held_until) : null,
   }));
 }
 
 // In-app notices (S8) for the student's own page, newest first: a place held for them,
 // a hold that ran out in the last 30 minutes, or leaving a queue at the daily limit.
-function myNotices(userId, now = clock.now()) {
-  const held = myWaitlist(userId).filter(entry => entry.status === 'held').map(entry => ({
+function myNotices(userId, now = clock.now(), lang = 'zh') {
+  const words = textFor(lang);
+  const held = myWaitlist(userId, lang).filter(entry => entry.status === 'held').map(entry => ({
     venue_id: entry.venue_id,
     kind: 'held',
-    text: `${entry.venue_name}的名額保留給你，請在 ${entry.held_until_label} 前到櫃台 check-in。`,
+    text: words.heldNotice(entry.venue_name, entry.held_until_label),
   }));
   const ended = db.prepare(`
     SELECT w.venue_id, n.name AS venue_name, w.status, w.held_until FROM waitlist_entries w
@@ -46,8 +49,8 @@ function myNotices(userId, now = clock.now()) {
     venue_id: entry.venue_id,
     kind: entry.status,
     text: entry.status === 'expired'
-      ? `${entry.venue_name}保留給你的名額已在 ${timeLabel(entry.held_until)} 過期，已讓給下一位。`
-      : `你今天已 check-in ${DAILY_CHECK_IN_LIMIT} 次，已移出${entry.venue_name}的候補。`,
+      ? words.expiredNotice(venueName(entry.venue_name, lang), timeLabel(entry.held_until))
+      : words.skippedNotice(venueName(entry.venue_name, lang), DAILY_CHECK_IN_LIMIT),
   }));
   return [...held, ...ended];
 }
@@ -114,27 +117,24 @@ function cancelWaitlist(userId, venueId) {
 // The public dashboard. A logged-in student also sees their own queue positions.
 function renderDashboard(req, res, { status = 200, message = null, error = null } = {}) {
   const student = req.user?.role === 'student';
+  const lang = req.lang || 'zh';
   refreshAndNotify();
   res.status(status).render('index', {
-    title: '各場地人數看板',
-    venues: listVenues(),
-    bulletins: publicBulletins(),
+    title: res.locals.t ? res.locals.t('dashboard.title') : '各場地人數看板',
+    venues: listVenues(Date.now(), lang),
+    bulletins: publicBulletins(Date.now(), lang),
     student,
-    waitlist: student ? myWaitlist(req.user.userId) : [],
-    notices: student ? myNotices(req.user.userId) : [],
+    waitlist: student ? myWaitlist(req.user.userId, lang) : [],
+    notices: student ? myNotices(req.user.userId, clock.now(), lang) : [],
     message,
     error,
   });
 }
 
-const errorMessages = {
-  'unknown-venue': '請選擇有效的場地。',
-  closed: venue => `${venue.name}目前${venue.availability}，暫停入場，不能加入候補。`,
-  'not-full': venue => `${venue.name}還有空位，請直接到櫃台 check-in，不需要候補。`,
-  inside: venue => `你已經在${venue.name}裡面，不需要候補。`,
-  'already-waiting': venue => `你已經在${venue.name}的候補名單中。`,
-  'daily-limit': () => `你今天已 check-in ${DAILY_CHECK_IN_LIMIT} 次，已達每日上限，今天不能再加入候補。`,
-};
+// Error text in the page's language (FP-105).
+function errorMessage(error, venue, lang) {
+  return textFor(lang).waitlistError[error](venue && venueName(venue.name, lang), venue?.availability, DAILY_CHECK_IN_LIMIT);
+}
 
 const router = express.Router();
 
@@ -151,10 +151,9 @@ router.post('/', (req, res) => {
   const venueId = parseId(req.body?.venue_id);
   const result = venueId ? joinWaitlist(req.user.userId, venueId) : { error: 'unknown-venue' };
   if (result.error) {
-    const text = errorMessages[result.error];
     return renderDashboard(req, res, {
       status: result.error === 'unknown-venue' ? 400 : 409,
-      error: typeof text === 'function' ? text(result.venue) : text,
+      error: errorMessage(result.error, result.venue, req.lang),
     });
   }
   res.redirect(303, '/?waitlist_joined=' + venueId);
@@ -163,7 +162,7 @@ router.post('/', (req, res) => {
 router.post('/cancel', (req, res) => {
   const venueId = parseId(req.body?.venue_id);
   if (!venueId || !cancelWaitlist(req.user.userId, venueId)) {
-    return renderDashboard(req, res, { status: 409, error: '你不在這個場地的候補名單中。' });
+    return renderDashboard(req, res, { status: 409, error: errorMessage('not-waiting', null, req.lang) });
   }
   res.redirect(303, '/?waitlist_cancelled=' + venueId);
 });
@@ -174,7 +173,11 @@ router.post('/cancel', (req, res) => {
 router.get('/mine', (req, res) => {
   refreshAndNotify();
   res.set('Cache-Control', 'no-store');
-  res.json({ entries: myWaitlist(req.user.userId), notices: myNotices(req.user.userId), now: clock.now() });
+  res.json({
+    entries: myWaitlist(req.user.userId, req.lang),
+    notices: myNotices(req.user.userId, clock.now(), req.lang),
+    now: clock.now(),
+  });
 });
 
 // Message after the redirect from POST /waitlist or POST /waitlist/cancel.
@@ -182,13 +185,14 @@ function dashboardMessage(req) {
   const joined = parseId(req.query.waitlist_joined);
   const cancelled = parseId(req.query.waitlist_cancelled);
   if (req.user?.role !== 'student' || (!joined && !cancelled)) return null;
+  const words = textFor(req.lang);
   if (joined) {
-    const entry = myWaitlist(req.user.userId).find(e => e.venue_id === joined);
+    const entry = myWaitlist(req.user.userId, req.lang).find(e => e.venue_id === joined);
     // The position itself is shown on the venue card, which keeps it up to date.
-    return entry ? `已加入${entry.venue_name}的候補，你的排位顯示在場地卡片上。` : null;
+    return entry ? words.joined(entry.venue_name) : null;
   }
-  const venue = listVenues().find(v => v.venue_id === cancelled);
-  return venue ? `已取消${venue.name}的候補。` : null;
+  const venue = listVenues(Date.now(), req.lang).find(v => v.venue_id === cancelled);
+  return venue ? words.cancelled(venue.name) : null;
 }
 
 module.exports = { router, joinWaitlist, cancelWaitlist, myWaitlist, myNotices, renderDashboard, dashboardMessage };

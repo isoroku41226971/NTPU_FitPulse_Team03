@@ -14,12 +14,12 @@
   let timer;
   let drag = null;
   let paused = reducedMotion.matches;
-  const levelLabels = {
-    closure: '緊急休館',
-    capacity: '容量調整',
-    venue: '場地公告',
-    campus: '一般資訊',
-  };
+  // English / Chinese (FP-105): the page's <html lang> picks the labels.
+  const english = document.documentElement?.lang === 'en';
+  const levelLabels = english
+    ? { closure: 'Closure', capacity: 'Capacity change', venue: 'Venue notice', campus: 'General' }
+    : { closure: '緊急休館', capacity: '容量調整', venue: '場地公告', campus: '一般資訊' };
+  const pauseLabels = english ? ['Resume rotation', 'Pause rotation'] : ['繼續輪播', '暫停輪播'];
   let entries = Array.from(list.children, item => ({
     id: Number(item.dataset.id),
     kind: item.dataset.kind || 'campus',
@@ -60,7 +60,7 @@
     list.tabIndex = canSwitch ? 0 : -1;
     controls.hidden = !canSwitch;
     pause.hidden = !canSwitch;
-    const pauseLabel = paused ? '繼續輪播' : '暫停輪播';
+    const pauseLabel = paused ? pauseLabels[0] : pauseLabels[1];
     pause.setAttribute('aria-label', pauseLabel);
     pause.title = pauseLabel;
     pause.textContent = paused ? '▶' : '⏸';

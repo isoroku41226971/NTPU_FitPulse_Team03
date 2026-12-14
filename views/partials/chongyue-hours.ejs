@@ -1,18 +1,18 @@
 <details class="venue-hours">
-  <summary><h3>崇越館開放時段</h3></summary>
+  <summary><h3><%= t('hours.title') %></h3></summary>
   <div class="venue-hours-panel">
     <div class="venue-hours-grid" id="chongyue-hours">
       <div>
-        <h4>學期中羽球公益時段</h4>
-        <p class="venue-hours-time">週一至週五 <time datetime="17:10">17:10</time>–<time datetime="18:20">18:20</time></p>
-        <p>學生使用第 3–8 場，教職員工使用第 1–2 場。</p>
+        <h4><%= t('hours.badmintonTitle') %></h4>
+        <p class="venue-hours-time"><%= t('hours.weekdays') %> <time datetime="17:10">17:10</time>–<time datetime="18:20">18:20</time></p>
+        <p><%= t('hours.badmintonNote') %></p>
       </div>
       <div>
-        <h4>教職員工公益時段</h4>
-        <p class="venue-hours-time">週一 <time datetime="10:00">10:00</time>–<time datetime="13:00">13:00</time></p>
-        <p>開放籃球、桌球與羽球。</p>
+        <h4><%= t('hours.staffTitle') %></h4>
+        <p class="venue-hours-time"><%= t('hours.monday') %> <time datetime="10:00">10:00</time>–<time datetime="13:00">13:00</time></p>
+        <p><%= t('hours.staffNote') %></p>
       </div>
     </div>
-    <p class="venue-hours-note">國定假日不開放。寒暑假公益時段及付費場地預約，請查<a href="https://new.ntpu.edu.tw/ope">國立臺北大學體育室</a>當期公告。</p>
+    <p class="venue-hours-note"><%= t('hours.noteBefore') %><a href="https://new.ntpu.edu.tw/ope"><%= t('hours.noteLink') %></a><%= t('hours.noteAfter') %></p>
   </div>
 </details>
