@@ -18,6 +18,15 @@
   <div class="kiosk-mode-section">
     <p class="kiosk-section-label">1. 選擇操作區</p>
     <div id="reader-status" class="reader-status muted" data-reader-role="kiosk" data-state="idle" role="status">正在檢查本機讀卡機…</div>
+    <div id="hosted-reader-controls" hidden>
+      <div class="field">
+        <label for="reader-pairing-code">本機讀卡配對碼</label>
+        <input id="reader-pairing-code" type="password" spellcheck="false" autocomplete="off" maxlength="32">
+      </div>
+      <button id="connect-hosted-reader" class="btn" type="button">連接本機讀卡機</button>
+      <button id="disconnect-hosted-reader" class="btn" type="button" hidden>中斷連線</button>
+      <p class="muted">請在插著讀卡機的 Windows 電腦啟動 FitPulse 讀卡連線程式，再輸入配對碼。也可直接使用鍵盤型讀卡機或輸入帳號。</p>
+    </div>
     <div class="kiosk-zone-switcher" role="tablist" aria-label="選擇登記站操作區">
       <button
         type="button"
